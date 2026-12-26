@@ -1,1358 +1,842 @@
 import OMAReductions.R_oeis_a141406_R2_H3_R1
 
-/-!
-# Proof of oeis-a141406.R2.H3.R1.H2
+-- Step oeis-a141406.R2.H3.R1.H2: base-range primorial and divisor-count certification for 111 <= m < 500
+-- Credit: @Matrikzin
 
-We prove the finite base-range certification for `oeis-a141406.R2.H3.R1.H2`:
-1. Certify the exact first 1000 primes `p_0, ..., p_999` (`p_999 = 7919`) in ten
-   100-prime chunks using an inlined trial-division sieve against primes `< 90`.
-2. Deduce `P_222 < 2 ^ 1944` directly from the certified prefix product.
-3. Establish elementary cubic rational bounds on `Real.log` via
-   `2*t + (2/3)*t^3 ≤ log((1+t)/(1-t)) ≤ 2*t + (3/4)*t^3` for `t ∈ [0, 1/3]`,
-   giving pure-`ℕ` bounds `logLoInt n ≤ 10000 * Real.log n ≤ logHiInt n`.
-4. Combine `OMA.R_oeis_a141406_R2_H3_R1.log_tau_sq_master` with a single-pass
-   two-pointer decidable certificate over all `111 ≤ m < 500`.
--/
+namespace OeisA141406H2
 
--- Credit: @ordinarybob
+open Finset
 
-open Finset Real
+private def primes89 : List ℕ := [
+  2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89
+]
 
-private noncomputable abbrev nthP (j : ℕ) : ℕ := Nat.nth Nat.Prime j
+private def pChunk0 : List ℕ := [
+  2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71,
+  73, 79, 83, 89, 97, 101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 173,
+  179, 181, 191, 193, 197, 199, 211, 223, 227, 229, 233, 239, 241, 251, 257, 263, 269, 271, 277, 281,
+  283, 293, 307, 311, 313, 317, 331, 337, 347, 349, 353, 359, 367, 373, 379, 383, 389, 397, 401, 409,
+  419, 421, 431, 433, 439, 443, 449, 457, 461, 463, 467, 479, 487, 491, 499, 503, 509, 521, 523, 541,
+  547, 557, 563, 569, 571, 577, 587, 593, 599, 601, 607, 613, 617, 619, 631, 641, 643, 647, 653, 659,
+  661, 673, 677, 683, 691, 701, 709, 719, 727, 733, 739, 743, 751, 757, 761, 769, 773, 787, 797, 809,
+  811, 821, 823, 827, 829, 839, 853, 857, 859, 863, 877, 881, 883, 887, 907, 911, 919, 929, 937, 941,
+  947, 953, 967, 971, 977, 983, 991, 997
+]
 
-/-! ### Section 1: Elementary cubic rational bounds for `Real.log` -/
+private def pChunk1 : List ℕ := [
+  1009, 1013, 1019, 1021, 1031, 1033, 1039, 1049, 1051, 1061, 1063, 1069, 1087, 1091, 1093, 1097, 1103, 1109, 1117, 1123,
+  1129, 1151, 1153, 1163, 1171, 1181, 1187, 1193, 1201, 1213, 1217, 1223, 1229, 1231, 1237, 1249, 1259, 1277, 1279, 1283,
+  1289, 1291, 1297, 1301, 1303, 1307, 1319, 1321, 1327, 1361, 1367, 1373, 1381, 1399, 1409, 1423, 1427, 1429, 1433, 1439,
+  1447, 1451, 1453, 1459, 1471, 1481, 1483, 1487, 1489, 1493, 1499, 1511, 1523, 1531, 1543, 1549, 1553, 1559, 1567, 1571,
+  1579, 1583, 1597, 1601, 1607, 1609, 1613, 1619, 1621, 1627, 1637, 1657, 1663, 1667, 1669, 1693, 1697, 1699, 1709, 1721,
+  1723, 1733, 1741, 1747, 1753, 1759, 1777, 1783, 1787, 1789, 1801, 1811, 1823, 1831, 1847, 1861, 1867, 1871, 1873, 1877,
+  1879, 1889, 1901, 1907, 1913, 1931, 1933, 1949, 1951, 1973, 1979, 1987, 1993, 1997, 1999
+]
 
-private lemma log_two_lo : (0.6931 : ℝ) < Real.log 2 := by
-  linarith [Real.log_two_gt_d9]
+private def pChunk2 : List ℕ := [
+  2003, 2011, 2017, 2027, 2029, 2039, 2053, 2063, 2069, 2081, 2083, 2087, 2089, 2099, 2111, 2113, 2129, 2131, 2137, 2141,
+  2143, 2153, 2161, 2179, 2203, 2207, 2213, 2221, 2237, 2239, 2243, 2251, 2267, 2269, 2273, 2281, 2287, 2293, 2297, 2309,
+  2311, 2333, 2339, 2341, 2347, 2351, 2357, 2371, 2377, 2381, 2383, 2389, 2393, 2399, 2411, 2417, 2423, 2437, 2441, 2447,
+  2459, 2467, 2473, 2477, 2503, 2521, 2531, 2539, 2543, 2549, 2551, 2557, 2579, 2591, 2593, 2609, 2617, 2621, 2633, 2647,
+  2657, 2659, 2663, 2671, 2677, 2683, 2687, 2689, 2693, 2699, 2707, 2711, 2713, 2719, 2729, 2731, 2741, 2749, 2753, 2767,
+  2777, 2789, 2791, 2797, 2801, 2803, 2819, 2833, 2837, 2843, 2851, 2857, 2861, 2879, 2887, 2897, 2903, 2909, 2917, 2927,
+  2939, 2953, 2957, 2963, 2969, 2971, 2999
+]
 
-private lemma log_two_hi : Real.log 2 < (0.6932 : ℝ) := by
-  linarith [Real.log_two_lt_d9]
+private def pChunk3 : List ℕ := [
+  3001, 3011, 3019, 3023, 3037, 3041, 3049, 3061, 3067, 3079, 3083, 3089, 3109, 3119, 3121, 3137, 3163, 3167, 3169, 3181,
+  3187, 3191, 3203, 3209, 3217, 3221, 3229, 3251, 3253, 3257, 3259, 3271, 3299, 3301, 3307, 3313, 3319, 3323, 3329, 3331,
+  3343, 3347, 3359, 3361, 3371, 3373, 3389, 3391, 3407, 3413, 3433, 3449, 3457, 3461, 3463, 3467, 3469, 3491, 3499, 3511,
+  3517, 3527, 3529, 3533, 3539, 3541, 3547, 3557, 3559, 3571, 3581, 3583, 3593, 3607, 3613, 3617, 3623, 3631, 3637, 3643,
+  3659, 3671, 3673, 3677, 3691, 3697, 3701, 3709, 3719, 3727, 3733, 3739, 3761, 3767, 3769, 3779, 3793, 3797, 3803, 3821,
+  3823, 3833, 3847, 3851, 3853, 3863, 3877, 3881, 3889, 3907, 3911, 3917, 3919, 3923, 3929, 3931, 3943, 3947, 3967, 3989
+]
 
-private lemma log_three_lo : (1.0985 : ℝ) < Real.log 3 := by
-  have hpow : ((2 : ℝ) ^ 84) < (3 : ℝ) ^ 53 := by norm_num
-  have hlog : Real.log ((2 : ℝ) ^ 84) < Real.log ((3 : ℝ) ^ 53) :=
-    Real.log_lt_log (by positivity) hpow
-  simp only [Real.log_pow, Nat.cast_ofNat] at hlog
-  nlinarith [Real.log_two_gt_d9]
+private def pChunk4 : List ℕ := [
+  4001, 4003, 4007, 4013, 4019, 4021, 4027, 4049, 4051, 4057, 4073, 4079, 4091, 4093, 4099, 4111, 4127, 4129, 4133, 4139,
+  4153, 4157, 4159, 4177, 4201, 4211, 4217, 4219, 4229, 4231, 4241, 4243, 4253, 4259, 4261, 4271, 4273, 4283, 4289, 4297,
+  4327, 4337, 4339, 4349, 4357, 4363, 4373, 4391, 4397, 4409, 4421, 4423, 4441, 4447, 4451, 4457, 4463, 4481, 4483, 4493,
+  4507, 4513, 4517, 4519, 4523, 4547, 4549, 4561, 4567, 4583, 4591, 4597, 4603, 4621, 4637, 4639, 4643, 4649, 4651, 4657,
+  4663, 4673, 4679, 4691, 4703, 4721, 4723, 4729, 4733, 4751, 4759, 4783, 4787, 4789, 4793, 4799, 4801, 4813, 4817, 4831,
+  4861, 4871, 4877, 4889, 4903, 4909, 4919, 4931, 4933, 4937, 4943, 4951, 4957, 4967, 4969, 4973, 4987, 4993, 4999
+]
 
-private lemma log_three_hi : Real.log 3 < (1.0987 : ℝ) := by
-  have hpow : ((3 : ℝ) ^ 147) < (2 : ℝ) ^ 233 := by norm_num
-  have hlog : Real.log ((3 : ℝ) ^ 147) < Real.log ((2 : ℝ) ^ 233) :=
-    Real.log_lt_log (by positivity) hpow
-  simp only [Real.log_pow, Nat.cast_ofNat] at hlog
-  nlinarith [Real.log_two_lt_d9]
+private def pChunk5 : List ℕ := [
+  5003, 5009, 5011, 5021, 5023, 5039, 5051, 5059, 5077, 5081, 5087, 5099, 5101, 5107, 5113, 5119, 5147, 5153, 5167, 5171,
+  5179, 5189, 5197, 5209, 5227, 5231, 5233, 5237, 5261, 5273, 5279, 5281, 5297, 5303, 5309, 5323, 5333, 5347, 5351, 5381,
+  5387, 5393, 5399, 5407, 5413, 5417, 5419, 5431, 5437, 5441, 5443, 5449, 5471, 5477, 5479, 5483, 5501, 5503, 5507, 5519,
+  5521, 5527, 5531, 5557, 5563, 5569, 5573, 5581, 5591, 5623, 5639, 5641, 5647, 5651, 5653, 5657, 5659, 5669, 5683, 5689,
+  5693, 5701, 5711, 5717, 5737, 5741, 5743, 5749, 5779, 5783, 5791, 5801, 5807, 5813, 5821, 5827, 5839, 5843, 5849, 5851,
+  5857, 5861, 5867, 5869, 5879, 5881, 5897, 5903, 5923, 5927, 5939, 5953, 5981, 5987
+]
 
-private lemma log_ratio_lo {t : ℝ} (ht0 : 0 ≤ t) (ht1 : t ≤ 1 / 3) :
-    2 * t + (2 / 3 : ℝ) * t ^ 3 ≤ Real.log ((1 + t) / (1 - t)) := by
-  let f : ℝ → ℝ := fun x => Real.log (1 + x) - Real.log (1 - x) - (2 * x + (2 / 3 : ℝ) * x ^ 3)
-  have hderiv : ∀ x ∈ Set.Icc (0 : ℝ) (1 / 3),
-      HasDerivAt f (1 / (1 + x) - (-1) / (1 - x) - (2 + 2 * x ^ 2)) x := by
-    intro x hx
-    have h1 : 0 < 1 + x := by linarith [hx.1]
-    have h2 : 0 < 1 - x := by linarith [hx.2]
-    have hd1 : HasDerivAt (fun y : ℝ => Real.log (1 + y)) (1 / (1 + x)) x := by
-      have := ((hasDerivAt_id x).const_add (1 : ℝ)).log h1.ne'
-      simpa using this
-    have hd2 : HasDerivAt (fun y : ℝ => Real.log (1 - y)) ((-1) / (1 - x)) x := by
-      have := ((hasDerivAt_id x).const_sub (1 : ℝ)).log h2.ne'
-      simpa using this
-    have hd3 : HasDerivAt (fun y : ℝ => 2 * y + (2 / 3 : ℝ) * y ^ 3) (2 + 2 * x ^ 2) x := by
-      have ha : HasDerivAt (fun y : ℝ => 2 * y) 2 x := by
-        simpa using (hasDerivAt_id x).const_mul (2 : ℝ)
-      have hb : HasDerivAt (fun y : ℝ => (2 / 3 : ℝ) * y ^ 3) (2 * x ^ 2) x := by
-        have h3 : (2 / 3 : ℝ) * ((3 : ℕ) * x ^ (3 - 1)) = 2 * x ^ 2 := by
-          simp only [Nat.cast_ofNat, Nat.reduceSub]
-          ring
-        simpa only [h3] using (hasDerivAt_pow 3 x).const_mul (2 / 3 : ℝ)
-      exact ha.add hb
-    exact (hd1.sub hd2).sub hd3
-  have hmono : MonotoneOn f (Set.Icc (0 : ℝ) (1 / 3)) := by
-    apply monotoneOn_of_deriv_nonneg (convex_Icc 0 (1 / 3))
-    · exact fun x hx => (hderiv x hx).continuousAt.continuousWithinAt
-    · exact fun x hx => (hderiv x (interior_subset hx)).differentiableAt.differentiableWithinAt
-    · intro x hx
-      have hx' := interior_subset hx
-      rw [(hderiv x hx').deriv]
-      have h1 : 0 < 1 + x := by linarith [hx'.1]
-      have h2 : 0 < 1 - x := by linarith [hx'.2]
-      have hcalc : 1 / (1 + x) - (-1) / (1 - x) - (2 + 2 * x ^ 2) =
-          2 * x ^ 4 / ((1 + x) * (1 - x)) := by
-        field_simp
-        ring
-      rw [hcalc]
-      positivity
-  have hf0 : f 0 = 0 := by simp [f]
-  have hle : f 0 ≤ f t := hmono ⟨le_rfl, by norm_num⟩ ⟨ht0, ht1⟩ ht0
-  rw [hf0] at hle
-  have hlog : Real.log ((1 + t) / (1 - t)) = Real.log (1 + t) - Real.log (1 - t) :=
-    Real.log_div (by linarith) (by linarith)
-  dsimp only [f] at hle
-  linarith
+private def pChunk6 : List ℕ := [
+  6007, 6011, 6029, 6037, 6043, 6047, 6053, 6067, 6073, 6079, 6089, 6091, 6101, 6113, 6121, 6131, 6133, 6143, 6151, 6163,
+  6173, 6197, 6199, 6203, 6211, 6217, 6221, 6229, 6247, 6257, 6263, 6269, 6271, 6277, 6287, 6299, 6301, 6311, 6317, 6323,
+  6329, 6337, 6343, 6353, 6359, 6361, 6367, 6373, 6379, 6389, 6397, 6421, 6427, 6449, 6451, 6469, 6473, 6481, 6491, 6521,
+  6529, 6547, 6551, 6553, 6563, 6569, 6571, 6577, 6581, 6599, 6607, 6619, 6637, 6653, 6659, 6661, 6673, 6679, 6689, 6691,
+  6701, 6703, 6709, 6719, 6733, 6737, 6761, 6763, 6779, 6781, 6791, 6793, 6803, 6823, 6827, 6829, 6833, 6841, 6857, 6863,
+  6869, 6871, 6883, 6899, 6907, 6911, 6917, 6947, 6949, 6959, 6961, 6967, 6971, 6977, 6983, 6991, 6997
+]
 
-private lemma log_ratio_hi {t : ℝ} (ht0 : 0 ≤ t) (ht1 : t ≤ 1 / 3) :
-    Real.log ((1 + t) / (1 - t)) ≤ 2 * t + (3 / 4 : ℝ) * t ^ 3 := by
-  let g : ℝ → ℝ := fun x => (2 * x + (3 / 4 : ℝ) * x ^ 3) - (Real.log (1 + x) - Real.log (1 - x))
-  have hderiv : ∀ x ∈ Set.Icc (0 : ℝ) (1 / 3),
-      HasDerivAt g ((2 + (9 / 4 : ℝ) * x ^ 2) - (1 / (1 + x) - (-1) / (1 - x))) x := by
-    intro x hx
-    have h1 : 0 < 1 + x := by linarith [hx.1]
-    have h2 : 0 < 1 - x := by linarith [hx.2]
-    have hd1 : HasDerivAt (fun y : ℝ => Real.log (1 + y)) (1 / (1 + x)) x := by
-      have := ((hasDerivAt_id x).const_add (1 : ℝ)).log h1.ne'
-      simpa using this
-    have hd2 : HasDerivAt (fun y : ℝ => Real.log (1 - y)) ((-1) / (1 - x)) x := by
-      have := ((hasDerivAt_id x).const_sub (1 : ℝ)).log h2.ne'
-      simpa using this
-    have hd3 : HasDerivAt (fun y : ℝ => 2 * y + (3 / 4 : ℝ) * y ^ 3) (2 + (9 / 4 : ℝ) * x ^ 2) x := by
-      have ha : HasDerivAt (fun y : ℝ => 2 * y) 2 x := by
-        simpa using (hasDerivAt_id x).const_mul (2 : ℝ)
-      have hb : HasDerivAt (fun y : ℝ => (3 / 4 : ℝ) * y ^ 3) ((9 / 4 : ℝ) * x ^ 2) x := by
-        have h3 : (3 / 4 : ℝ) * ((3 : ℕ) * x ^ (3 - 1)) = (9 / 4 : ℝ) * x ^ 2 := by
-          simp only [Nat.cast_ofNat, Nat.reduceSub]
-          ring
-        simpa only [h3] using (hasDerivAt_pow 3 x).const_mul (3 / 4 : ℝ)
-      exact ha.add hb
-    exact hd3.sub (hd1.sub hd2)
-  have hmono : MonotoneOn g (Set.Icc (0 : ℝ) (1 / 3)) := by
-    apply monotoneOn_of_deriv_nonneg (convex_Icc 0 (1 / 3))
-    · exact fun x hx => (hderiv x hx).continuousAt.continuousWithinAt
-    · exact fun x hx => (hderiv x (interior_subset hx)).differentiableAt.differentiableWithinAt
-    · intro x hx
-      have hx' := interior_subset hx
-      have h1 : 0 < 1 + x := by linarith [hx'.1]
-      have h2 : 0 < 1 - x := by linarith [hx'.2]
-      rw [(hderiv x hx').deriv]
-      have hcalc : (2 + (9 / 4 : ℝ) * x ^ 2) - (1 / (1 + x) - (-1) / (1 - x)) =
-          x ^ 2 * (1 - 9 * x ^ 2) / (4 * (1 + x) * (1 - x)) := by
-        field_simp
-        ring
-      rw [hcalc]
-      have h9 : 0 ≤ 1 - 9 * x ^ 2 := by nlinarith [hx'.1, hx'.2]
-      positivity
-  have hg0 : g 0 = 0 := by simp [g]
-  have hle : g 0 ≤ g t := hmono ⟨le_rfl, by norm_num⟩ ⟨ht0, ht1⟩ ht0
-  rw [hg0] at hle
-  have hlog : Real.log ((1 + t) / (1 - t)) = Real.log (1 + t) - Real.log (1 - t) :=
-    Real.log_div (by linarith) (by linarith)
-  dsimp only [g] at hle
-  linarith
+private def pChunk7 : List ℕ := [
+  7001, 7013, 7019, 7027, 7039, 7043, 7057, 7069, 7079, 7103, 7109, 7121, 7127, 7129, 7151, 7159, 7177, 7187, 7193, 7207,
+  7211, 7213, 7219, 7229, 7237, 7243, 7247, 7253, 7283, 7297, 7307, 7309, 7321, 7331, 7333, 7349, 7351, 7369, 7393, 7411,
+  7417, 7433, 7451, 7457, 7459, 7477, 7481, 7487, 7489, 7499, 7507, 7517, 7523, 7529, 7537, 7541, 7547, 7549, 7559, 7561,
+  7573, 7577, 7583, 7589, 7591, 7603, 7607, 7621, 7639, 7643, 7649, 7669, 7673, 7681, 7687, 7691, 7699, 7703, 7717, 7723,
+  7727, 7741, 7753, 7757, 7759, 7789, 7793, 7817, 7823, 7829, 7841, 7853, 7867, 7873, 7877, 7879, 7883, 7901, 7907, 7919
+]
 
-private def log2Step (k : ℕ) (p : ℕ × ℕ) : ℕ × ℕ :=
-  if 2 ^ k ≤ p.1 then (p.1 / 2 ^ k, p.2 + k) else p
+private def primes1000 : List ℕ :=
+  pChunk0 ++ pChunk1 ++ pChunk2 ++ pChunk3 ++ pChunk4 ++ pChunk5 ++ pChunk6 ++ pChunk7
 
-private def log2Fast (n : ℕ) : ℕ :=
-  (log2Step 1 (log2Step 2 (log2Step 4 (log2Step 8 (log2Step 16 (n, 0)))))).2
+private def isPrime89 (n : ℕ) : Bool :=
+  decide (2 ≤ n) && primes89.all (fun p => decide (n ≤ p) || decide (n % p ≠ 0))
 
-private lemma log2Fast_step {n k : ℕ} {p : ℕ × ℕ}
-    (h : 2 ^ p.2 * p.1 ≤ n ∧ n < 2 ^ p.2 * (p.1 + 1) ∧ 1 ≤ p.1 ∧ p.1 < 2 ^ (2 * k)) :
-    let q := log2Step k p
-    2 ^ q.2 * q.1 ≤ n ∧ n < 2 ^ q.2 * (q.1 + 1) ∧ 1 ≤ q.1 ∧ q.1 < 2 ^ k := by
-  rcases p with ⟨x, e⟩
-  rcases h with ⟨hlo, hhi, hx0, hxhi⟩
-  dsimp only [log2Step]
-  split_ifs with hge
-  · have hpos : 0 < 2 ^ k := Nat.pos_of_ne_zero (by positivity)
-    have hmul : 2 ^ (e + k) = 2 ^ e * 2 ^ k := pow_add 2 e k
-    have hdm : 2 ^ k * (x / 2 ^ k) ≤ x := Nat.mul_div_le x (2 ^ k)
-    have hdm2 : x < 2 ^ k * (x / 2 ^ k + 1) := by
-      have := Nat.lt_div_mul_add hpos (a := x)
-      linarith
-    have hq1 : 1 ≤ x / 2 ^ k := (Nat.le_div_iff_mul_le hpos).mpr (by simpa using hge)
-    have hq2 : x / 2 ^ k < 2 ^ k := by
-      rw [Nat.div_lt_iff_lt_mul hpos]
-      rwa [← pow_add, ← two_mul]
-    refine ⟨?_, ?_, hq1, hq2⟩
-    · calc 2 ^ (e + k) * (x / 2 ^ k)
-        _ = 2 ^ e * (2 ^ k * (x / 2 ^ k)) := by rw [hmul, mul_assoc]
-        _ ≤ 2 ^ e * x := Nat.mul_le_mul_left _ hdm
-        _ ≤ n := hlo
-    · have hle2 : x + 1 ≤ 2 ^ k * (x / 2 ^ k + 1) := hdm2
-      calc n < 2 ^ e * (x + 1) := hhi
-        _ ≤ 2 ^ e * (2 ^ k * (x / 2 ^ k + 1)) := Nat.mul_le_mul_left _ hle2
-        _ = 2 ^ (e + k) * (x / 2 ^ k + 1) := by rw [hmul, mul_assoc]
-  · exact ⟨hlo, hhi, hx0, Nat.lt_of_not_ge hge⟩
+private lemma primes89_ge_two : ∀ p ∈ primes89, 2 ≤ p := by
+  decide +kernel
 
-private lemma log2Fast_bounds {n : ℕ} (h1 : 1 ≤ n) (h2 : n < 2 ^ 32) :
-    2 ^ log2Fast n ≤ n ∧ n < 2 ^ (log2Fast n + 1) := by
-  have s0 : 2 ^ (n, 0).2 * (n, 0).1 ≤ n ∧ n < 2 ^ (n, 0).2 * ((n, 0).1 + 1) ∧
-      1 ≤ (n, 0).1 ∧ (n, 0).1 < 2 ^ (2 * 16) := ⟨by simp, by simp, h1, h2⟩
-  have s1 := log2Fast_step (k := 16) s0
-  have s2 := log2Fast_step (k := 8) s1
-  have s3 := log2Fast_step (k := 4) s2
-  have s4 := log2Fast_step (k := 2) s3
-  have s5 := log2Fast_step (k := 1) s4
-  set q := log2Step 1 (log2Step 2 (log2Step 4 (log2Step 8 (log2Step 16 (n, 0)))))
-  have hq1 : q.1 = 1 := by omega
-  have hlo : 2 ^ q.2 ≤ n := by simpa [hq1] using s5.1
-  have hhi : n < 2 ^ (q.2 + 1) := by simpa [hq1, pow_succ, mul_comm] using s5.2.1
-  exact ⟨hlo, hhi⟩
+private lemma prime_lt_90_mem_primes89 : ∀ q : ℕ, q < 90 → Nat.Prime q → q ∈ primes89 := by
+  have hcheck : (List.range 90).all (fun q =>
+      decide (q ∈ primes89) || decide (q < 2) ||
+      ([2, 3, 5, 7] : List ℕ).any (fun d => decide (d < q) && decide (q % d = 0))) = true := by
+    decide +kernel
+  intro q hq hqp
+  rw [List.all_eq_true] at hcheck
+  have h1 := hcheck q (List.mem_range.mpr hq)
+  simp only [Bool.or_eq_true, decide_eq_true_eq, List.any_eq_true, Bool.and_eq_true] at h1
+  rcases h1 with (hmem | hlt2) | ⟨d, hd, hlt, hmod⟩
+  · exact hmem
+  · have := hqp.two_le; omega
+  · have hd2 : 2 ≤ d := by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
+      omega
+    have hdvd : d ∣ q := Nat.dvd_of_mod_eq_zero hmod
+    rcases hqp.eq_one_or_self_of_dvd d hdvd with h1 | hself <;> omega
 
-private def logLoInt (n : ℕ) : ℕ :=
-  let e := log2Fast n
-  let p := 2 ^ e
-  let a := n - p
-  let b := n + p
-  e * 6931 + (20000 * a * (3 * b * b + a * a)) / (3 * b * b * b)
-
-private def logHiInt (n : ℕ) : ℕ :=
-  let e := log2Fast n
-  let p := 2 ^ e
-  let a := n - p
-  let b := n + p
-  e * 6932 + (10000 * a * (8 * b * b + 3 * a * a)) / (4 * b * b * b) + 1
-
-private lemma three_sub_le_add {n p : ℕ} (h1 : p ≤ n) (h2 : n < 2 * p) :
-    3 * (n - p) ≤ n + p := by omega
-
-private lemma log_decomp_t {n : ℕ} (h1 : 1 ≤ n) (h2 : n < 2 ^ 32) :
-    let e := log2Fast n
-    let p := 2 ^ e
-    let a := n - p
-    let b := n + p
-    let t : ℝ := (a : ℝ) / (b : ℝ)
-    0 ≤ t ∧ t ≤ 1 / 3 ∧ Real.log (n : ℝ) = (e : ℝ) * Real.log 2 + Real.log ((1 + t) / (1 - t)) := by
-  intro e p a b t
-  have hb := log2Fast_bounds h1 h2
-  have hp_le : p ≤ n := hb.1
-  have hn_lt : n < 2 * p := by
-    have := hb.2
-    rw [pow_succ, mul_comm] at this
-    exact this
-  have hp_pos : (0 : ℝ) < (p : ℝ) := by exact_mod_cast (Nat.pos_of_ne_zero (by positivity) : 0 < p)
-  have hb_pos : (0 : ℝ) < (b : ℝ) := by
-    have : 0 < b := Nat.add_pos_left h1 p
-    exact_mod_cast this
-  have ht0 : 0 ≤ t := div_nonneg (Nat.cast_nonneg _) hb_pos.le
-  have ht1 : t ≤ 1 / 3 := by
-    dsimp only [t]
-    rw [div_le_div_iff₀ hb_pos (by norm_num)]
-    have hnat : 3 * a ≤ b := three_sub_le_add hp_le hn_lt
-    have hreal : (3 : ℝ) * (a : ℝ) ≤ (b : ℝ) := by exact_mod_cast hnat
-    linarith only [hreal]
-  have ha_cast : (a : ℝ) = (n : ℝ) - (p : ℝ) := Nat.cast_sub hp_le
-  have hb_cast : (b : ℝ) = (n : ℝ) + (p : ℝ) := Nat.cast_add n p
-  have hn_pos : (0 : ℝ) < (n : ℝ) := by exact_mod_cast h1
-  have hrat : (1 + t) / (1 - t) = (n : ℝ) / (p : ℝ) := by
-    dsimp only [t]
-    rw [ha_cast, hb_cast]
-    have hne : (n : ℝ) + (p : ℝ) ≠ 0 := by linarith only [hn_pos, hp_pos]
-    field_simp [hne, hp_pos.ne']
-    ring
-  refine ⟨ht0, ht1, ?_⟩
-  rw [hrat, Real.log_div hn_pos.ne' hp_pos.ne']
-  have hlogp : Real.log (p : ℝ) = (e : ℝ) * Real.log 2 := by
-    dsimp only [p]
-    rw [Nat.cast_pow, Nat.cast_ofNat, Real.log_pow]
-  linarith only [hlogp]
-
-private lemma logLoInt_le {n : ℕ} (h1 : 1 ≤ n) (h2 : n < 2 ^ 32) :
-    (logLoInt n : ℝ) ≤ 10000 * Real.log (n : ℝ) := by
-  have hd := log_decomp_t h1 h2
-  dsimp only at hd
-  obtain ⟨ht0, ht1, hlog_eq⟩ := hd
-  set e := log2Fast n
-  set p := 2 ^ e
-  set a := n - p
-  set b := n + p
-  set t : ℝ := (a : ℝ) / (b : ℝ)
-  have hb_pos : (0 : ℝ) < (b : ℝ) := by
-    have : 0 < b := Nat.add_pos_left h1 p
-    exact_mod_cast this
-  have hlo := log_ratio_lo ht0 ht1
-  have halg : 10000 * (2 * t + (2 / 3 : ℝ) * t ^ 3) =
-      ((20000 * a * (3 * b * b + a * a) : ℕ) : ℝ) / ((3 * b * b * b : ℕ) : ℝ) := by
-    dsimp only [t]
-    push_cast
-    field_simp [hb_pos.ne']
-    ring
-  have hdiv : (((20000 * a * (3 * b * b + a * a)) / (3 * b * b * b) : ℕ) : ℝ) ≤
-      ((20000 * a * (3 * b * b + a * a) : ℕ) : ℝ) / ((3 * b * b * b : ℕ) : ℝ) :=
-    Nat.cast_div_le
-  have he : (e : ℝ) * 6931 ≤ 10000 * ((e : ℝ) * Real.log 2) := by
-    nlinarith only [log_two_lo, Nat.cast_nonneg (α := ℝ) e]
-  unfold logLoInt
-  change ((e * 6931 + (20000 * a * (3 * b * b + a * a)) / (3 * b * b * b) : ℕ) : ℝ) ≤
-    10000 * Real.log (n : ℝ)
-  rw [Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat]
-  linarith only [hlog_eq, hlo, halg, hdiv, he]
-
-private lemma le_logHiInt {n : ℕ} (h1 : 1 ≤ n) (h2 : n < 2 ^ 32) :
-    10000 * Real.log (n : ℝ) ≤ (logHiInt n : ℝ) := by
-  have hd := log_decomp_t h1 h2
-  dsimp only at hd
-  obtain ⟨ht0, ht1, hlog_eq⟩ := hd
-  set e := log2Fast n
-  set p := 2 ^ e
-  set a := n - p
-  set b := n + p
-  set t : ℝ := (a : ℝ) / (b : ℝ)
-  have hb_nat : 0 < b := Nat.add_pos_left h1 p
-  have hb_pos : (0 : ℝ) < (b : ℝ) := by exact_mod_cast hb_nat
-  have hhi := log_ratio_hi ht0 ht1
-  have halg : 10000 * (2 * t + (3 / 4 : ℝ) * t ^ 3) =
-      ((10000 * a * (8 * b * b + 3 * a * a) : ℕ) : ℝ) / ((4 * b * b * b : ℕ) : ℝ) := by
-    dsimp only [t]
-    push_cast
-    field_simp [hb_pos.ne']
-    ring
-  have hden_pos : 0 < 4 * b * b * b := by positivity
-  have hdiv_nat : 10000 * a * (8 * b * b + 3 * a * a) ≤
-      (4 * b * b * b) * ((10000 * a * (8 * b * b + 3 * a * a)) / (4 * b * b * b) + 1) := by
-    have := Nat.lt_div_mul_add hden_pos (a := 10000 * a * (8 * b * b + 3 * a * a))
-    linarith
-  have hdiv : ((10000 * a * (8 * b * b + 3 * a * a) : ℕ) : ℝ) / ((4 * b * b * b : ℕ) : ℝ) ≤
-      (((10000 * a * (8 * b * b + 3 * a * a)) / (4 * b * b * b) : ℕ) : ℝ) + 1 := by
-    rw [div_le_iff₀ (by exact_mod_cast hden_pos)]
-    have hreal : ((10000 * a * (8 * b * b + 3 * a * a) : ℕ) : ℝ) ≤
-        ((4 * b * b * b : ℕ) : ℝ) *
-          ((((10000 * a * (8 * b * b + 3 * a * a)) / (4 * b * b * b) : ℕ) : ℝ) + 1) := by
-      exact_mod_cast hdiv_nat
-    linarith only [hreal]
-  have he : 10000 * ((e : ℝ) * Real.log 2) ≤ (e : ℝ) * 6932 := by
-    nlinarith only [log_two_hi, Nat.cast_nonneg (α := ℝ) e]
-  unfold logHiInt
-  change 10000 * Real.log (n : ℝ) ≤
-    ((e * 6932 + (10000 * a * (8 * b * b + 3 * a * a)) / (4 * b * b * b) + 1 : ℕ) : ℝ)
-  rw [Nat.cast_add, Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one]
-  linarith only [hlog_eq, hhi, halg, hdiv, he]
-
-/-! ### Section 2: Exact certification of the first 1000 primes and their log bounds -/
-
-private def smallPrimes : List ℕ :=
-  [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89]
-
-private def isPrimeFast (n : ℕ) : Bool :=
-  if n < 90 then smallPrimes.any (· == n)
-  else
-    n % 2 != 0 && n % 3 != 0 && n % 5 != 0 && n % 7 != 0 &&
-    n % 11 != 0 && n % 13 != 0 && n % 17 != 0 && n % 19 != 0 &&
-    n % 23 != 0 && n % 29 != 0 && n % 31 != 0 && n % 37 != 0 &&
-    n % 41 != 0 && n % 43 != 0 && n % 47 != 0 && n % 53 != 0 &&
-    n % 59 != 0 && n % 61 != 0 && n % 67 != 0 && n % 71 != 0 &&
-    n % 73 != 0 && n % 79 != 0 && n % 83 != 0 && n % 89 != 0
-
-private lemma smallPrimes_prime : ∀ q ∈ smallPrimes, Nat.Prime q := by decide
-
-private lemma smallPrimes_lt : ∀ q ∈ smallPrimes, q < 90 := by decide
-
-private lemma prime_lt_90_mem : ∀ p : Fin 90, Nat.Prime p.1 → p.1 ∈ smallPrimes := by decide
-
-private lemma isPrimeFast_ge90_iff (n : ℕ) (h90 : 90 ≤ n) :
-    isPrimeFast n = true ↔ ∀ q ∈ smallPrimes, n % q ≠ 0 := by
-  unfold isPrimeFast
-  rw [if_neg (by omega)]
-  simp only [smallPrimes, List.mem_cons, List.not_mem_nil, or_false, Bool.and_eq_true, bne_iff_ne, ne_eq]
+private lemma isPrime89_iff {n : ℕ} (hn : n < 7920) : isPrime89 n = true ↔ Nat.Prime n := by
+  unfold isPrime89
+  simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, Bool.or_eq_true]
   constructor
-  · intro h q hq
-    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-      rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> tauto
-  · intro h
-    refine ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩ <;>
-      exact h _ (by simp)
+  · rintro ⟨h2, hall⟩
+    rw [Nat.prime_def_minFac]
+    refine ⟨h2, ?_⟩
+    by_contra hne
+    have hlt : n.minFac < n := lt_of_le_of_ne (Nat.minFac_le (by omega)) hne
+    have hqp : n.minFac.Prime := Nat.minFac_prime (by omega)
+    have hsq : n.minFac ^ 2 ≤ n :=
+      Nat.minFac_sq_le_self (by omega) (fun hnp => hne hnp.minFac_eq)
+    have hq90 : n.minFac < 90 := by nlinarith
+    have hmem : n.minFac ∈ primes89 := prime_lt_90_mem_primes89 n.minFac hq90 hqp
+    have hdvd : n % n.minFac = 0 := Nat.mod_eq_zero_of_dvd (Nat.minFac_dvd n)
+    rcases hall n.minFac hmem with hle | hmod
+    · omega
+    · exact hmod hdvd
+  · intro hp
+    refine ⟨hp.two_le, fun p hpmem => ?_⟩
+    by_cases hle : n ≤ p
+    · exact Or.inl hle
+    · right
+      intro hmod
+      have hp2 : 2 ≤ p := primes89_ge_two p hpmem
+      have hdvd : p ∣ n := Nat.dvd_of_mod_eq_zero hmod
+      rcases hp.eq_one_or_self_of_dvd p hdvd with h1 | hself <;> omega
 
-private lemma isPrimeFast_iff (n : ℕ) (hn : n < 8100) :
-    isPrimeFast n = true ↔ Nat.Prime n := by
-  by_cases h90 : n < 90
-  · unfold isPrimeFast
-    rw [if_pos h90]
-    simp only [List.any_eq_true, beq_iff_eq]
-    constructor
-    · rintro ⟨q, hq, rfl⟩
-      exact smallPrimes_prime q hq
-    · intro hp
-      exact ⟨n, prime_lt_90_mem ⟨n, h90⟩ hp, rfl⟩
-  · rw [isPrimeFast_ge90_iff n (by omega)]
-    constructor
-    · intro hall
-      by_contra hnp
-      have hmp : n.minFac.Prime := Nat.minFac_prime (by omega)
-      have hsq : n.minFac ^ 2 ≤ n := Nat.minFac_sq_le_self (by omega) hnp
-      have hlt90 : n.minFac < 90 := by
-        by_contra hge
-        have : 90 ^ 2 ≤ n.minFac ^ 2 := Nat.pow_le_pow_left (by omega) 2
-        omega
-      have hmem : n.minFac ∈ smallPrimes := prime_lt_90_mem ⟨n.minFac, hlt90⟩ hmp
-      exact hall n.minFac hmem (Nat.mod_eq_zero_of_dvd (Nat.minFac_dvd n))
-    · intro hp q hq hmod
-      have hqp : q.Prime := smallPrimes_prime q hq
-      have hqlt : q < 90 := smallPrimes_lt q hq
-      have heq : q = n := (Nat.prime_dvd_prime_iff_eq hqp hp).mp (Nat.dvd_of_mod_eq_zero hmod)
-      omega
+private def matchPrimes : ℕ → ℕ → List ℕ → Bool
+  | 0, _, l => l.isEmpty
+  | k + 1, n, l =>
+    if isPrime89 n then
+      match l with
+      | p :: ps => decide (p = n) && matchPrimes k (n + 1) ps
+      | [] => false
+    else
+      matchPrimes k (n + 1) l
 
-private def allComposite (start : ℕ) : ℕ → Bool
-  | 0 => true
-  | k + 1 => !isPrimeFast start && allComposite (start + 1) k
-
-private lemma count_add_of_allComposite (start k : ℕ)
-    (h : allComposite start k = true) (hlim : start + k ≤ 8100) :
-    Nat.count Nat.Prime (start + k) = Nat.count Nat.Prime start := by
-  induction k generalizing start with
-  | zero => simp
-  | succ k ih =>
-    simp only [allComposite, Bool.and_eq_true, Bool.not_eq_true'] at h
-    have hnp : ¬ Nat.Prime start := by
-      intro hp
-      have := (isPrimeFast_iff start (by omega)).mpr hp
-      rw [h.1] at this
-      cases this
-    have hstep : Nat.count Nat.Prime (start + 1) = Nat.count Nat.Prime start := by
-      rw [Nat.count_succ, if_neg hnp, Nat.add_zero]
-    rw [show start + (k + 1) = (start + 1) + k by omega, ih (start + 1) h.2 (by omega), hstep]
-
-private def checkChunk (prev : ℕ) : List (ℕ × ℕ × ℕ) → Bool
-  | [] => true
-  | (p, lo, hi) :: ps =>
-      decide (prev < p) && decide (p < 8100) && isPrimeFast p &&
-      allComposite (prev + 1) (p - (prev + 1)) &&
-      (lo == logLoInt p) && (hi == logHiInt p) &&
-      checkChunk p ps
-
-private lemma checkChunk_sound (prev idx : ℕ) (ps : List (ℕ × ℕ × ℕ))
-    (hcnt : Nat.count Nat.Prime (prev + 1) = idx)
-    (hchk : checkChunk prev ps = true) :
-    (∀ j (hj : j < ps.length),
-      ps[j] = (nthP (idx + j), logLoInt (nthP (idx + j)), logHiInt (nthP (idx + j)))) ∧
-    (∀ hne : ps ≠ [], Nat.count Nat.Prime ((ps.getLast hne).1 + 1) = idx + ps.length) := by
-  induction ps generalizing prev idx with
-  | nil =>
-    exact ⟨fun j hj => by simp at hj, fun h => (h rfl).elim⟩
-  | cons t ps ih =>
-    rcases t with ⟨p, lo, hi⟩
-    simp only [checkChunk, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hchk
-    obtain ⟨⟨⟨⟨⟨⟨hlt, hlim⟩, hpf⟩, hall⟩, hlo⟩, hhi⟩, hrest⟩ := hchk
-    have hp : Nat.Prime p := (isPrimeFast_iff p hlim).mp hpf
-    have hcp : Nat.count Nat.Prime p = idx := by
-      have h := count_add_of_allComposite (prev + 1) (p - (prev + 1)) hall (by omega)
-      rw [show prev + 1 + (p - (prev + 1)) = p by omega] at h
-      omega
-    have hcp1 : Nat.count Nat.Prime (p + 1) = idx + 1 := by
-      rw [Nat.count_succ, if_pos hp, hcp]
-    have hnp : nthP idx = p := by
-      rw [← hcp]
-      exact Nat.nth_count hp
-    have hrec := ih p (idx + 1) hcp1 hrest
-    constructor
-    · intro j hj
-      cases j with
-      | zero =>
-        simp only [Nat.add_zero, List.getElem_cons_zero]
-        rw [hnp, hlo, hhi]
-      | succ j' =>
-        simp only [List.getElem_cons_succ]
-        rw [show idx + (j' + 1) = (idx + 1) + j' by omega]
-        exact hrec.1 j' (by simpa using hj)
-    · intro _
-      cases ps with
-      | nil => simpa using hcp1
-      | cons t' ps' =>
-        have hlast : ((p, lo, hi) :: t' :: ps').getLast (by simp) = (t' :: ps').getLast (by simp) := rfl
-        rw [hlast]
-        have := hrec.2 (by simp)
-        simpa [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using this
-
-private def chunk0 : List (ℕ × ℕ × ℕ) := [
-  (2, 6931, 6933), (3, 10984, 10993), (5, 16093, 16097), (7, 19451, 19471), (11, 23977, 23984),
-  (13, 25644, 25660), (17, 28330, 28335), (19, 29442, 29448), (23, 31352, 31362), (29, 33662, 33687),
-  (31, 34323, 34355), (37, 36106, 36113), (41, 37133, 37140), (43, 37609, 37617), (47, 38498, 38509),
-  (53, 39696, 39715), (59, 40763, 40790), (61, 41093, 41124), (67, 42044, 42051), (71, 42623, 42631),
-  (73, 42901, 42908), (79, 43691, 43699), (83, 44185, 44194), (89, 44883, 44893), (97, 45742, 45756),
-  (101, 46146, 46162), (103, 46341, 46359), (107, 46721, 46741), (109, 46905, 46927), (113, 47264, 47288),
-  (127, 48422, 48459), (131, 48748, 48756), (137, 49196, 49204), (139, 49341, 49349), (149, 50036, 50044),
-  (151, 50169, 50177), (157, 50559, 50567), (163, 50934, 50943), (167, 51176, 51186), (173, 51529, 51540),
-  (179, 51870, 51881), (181, 51981, 51993), (191, 52518, 52532), (193, 52622, 52637), (197, 52826, 52842),
-  (199, 52927, 52944), (211, 53511, 53531), (223, 54062, 54086), (227, 54239, 54265), (229, 54326, 54353),
-  (233, 54498, 54526), (239, 54750, 54781), (241, 54833, 54865), (251, 55235, 55272), (257, 55486, 55495),
-  (263, 55717, 55726), (269, 55943, 55952), (271, 56017, 56026), (277, 56236, 56245), (281, 56379, 56388),
-  (283, 56450, 56459), (293, 56797, 56807), (307, 57264, 57274), (311, 57394, 57403), (313, 57458, 57468),
-  (317, 57585, 57595), (331, 58017, 58028), (337, 58196, 58207), (347, 58489, 58501), (349, 58546, 58558),
-  (353, 58660, 58672), (359, 58828, 58841), (367, 59049, 59062), (373, 59211, 59225), (379, 59370, 59385),
-  (383, 59475, 59490), (389, 59630, 59646), (397, 59833, 59851), (401, 59933, 59951), (409, 60130, 60149),
-  (419, 60371, 60392), (421, 60418, 60440), (431, 60652, 60675), (433, 60698, 60722), (439, 60835, 60860),
-  (443, 60926, 60951), (449, 61059, 61086), (457, 61235, 61263), (461, 61322, 61350), (463, 61365, 61393),
-  (467, 61450, 61480), (479, 61702, 61734), (487, 61866, 61900), (491, 61947, 61982), (499, 62107, 62144),
-  (503, 62186, 62224), (509, 62303, 62342), (521, 62553, 62563), (523, 62591, 62601), (541, 62929, 62939)
-]
-
-private def chunk1 : List (ℕ × ℕ × ℕ) := [
-  (547, 63040, 63050), (557, 63221, 63231), (563, 63328, 63338), (569, 63434, 63444), (571, 63469, 63479),
-  (577, 63574, 63584), (587, 63745, 63756), (593, 63847, 63858), (599, 63948, 63958), (601, 63981, 63992),
-  (607, 64081, 64091), (613, 64179, 64189), (617, 64244, 64255), (619, 64276, 64287), (631, 64468, 64479),
-  (641, 64625, 64637), (643, 64657, 64668), (647, 64719, 64730), (653, 64811, 64822), (659, 64902, 64914),
-  (661, 64933, 64944), (673, 65113, 65125), (677, 65172, 65184), (683, 65260, 65272), (691, 65376, 65389),
-  (701, 65520, 65533), (709, 65633, 65647), (719, 65773, 65787), (727, 65884, 65898), (733, 65966, 65981),
-  (739, 66047, 66062), (743, 66101, 66117), (751, 66208, 66224), (757, 66288, 66304), (761, 66340, 66357),
-  (769, 66445, 66462), (773, 66497, 66514), (787, 66676, 66694), (797, 66802, 66820), (809, 66951, 66970),
-  (811, 66975, 66995), (821, 67098, 67118), (823, 67122, 67142), (827, 67170, 67191), (829, 67194, 67215),
-  (839, 67314, 67336), (853, 67479, 67502), (857, 67525, 67549), (859, 67549, 67572), (863, 67595, 67619),
-  (877, 67755, 67780), (881, 67800, 67826), (883, 67823, 67849), (887, 67868, 67894), (907, 68090, 68118),
-  (911, 68133, 68162), (919, 68220, 68249), (929, 68328, 68358), (937, 68413, 68444), (941, 68455, 68487),
-  (947, 68518, 68550), (953, 68581, 68614), (967, 68725, 68760), (971, 68766, 68801), (977, 68827, 68863),
-  (983, 68888, 68924), (991, 68968, 69005), (997, 69028, 69066), (1009, 69146, 69185), (1013, 69185, 69225),
-  (1019, 69244, 69284), (1021, 69263, 69304), (1031, 69378, 69389), (1033, 69397, 69408), (1039, 69455, 69466),
-  (1049, 69551, 69562), (1051, 69570, 69581), (1061, 69664, 69675), (1063, 69683, 69694), (1069, 69740, 69751),
-  (1087, 69907, 69918), (1091, 69943, 69954), (1093, 69962, 69973), (1097, 69998, 70009), (1103, 70053, 70064),
-  (1109, 70107, 70118), (1117, 70179, 70190), (1123, 70232, 70243), (1129, 70286, 70297), (1151, 70479, 70490),
-  (1153, 70496, 70507), (1163, 70582, 70594), (1171, 70651, 70662), (1181, 70736, 70747), (1187, 70787, 70798),
-  (1193, 70837, 70848), (1201, 70904, 70915), (1213, 71003, 71015), (1217, 71036, 71048), (1223, 71085, 71097)
-]
-
-private def chunk2 : List (ℕ × ℕ × ℕ) := [
-  (1229, 71134, 71146), (1231, 71151, 71162), (1237, 71199, 71211), (1249, 71296, 71308), (1259, 71375, 71387),
-  (1277, 71517, 71530), (1279, 71533, 71545), (1283, 71564, 71576), (1289, 71611, 71623), (1291, 71626, 71639),
-  (1297, 71673, 71685), (1301, 71704, 71716), (1303, 71719, 71731), (1307, 71750, 71762), (1319, 71841, 71854),
-  (1321, 71856, 71869), (1327, 71901, 71914), (1361, 72154, 72168), (1367, 72198, 72212), (1373, 72242, 72256),
-  (1381, 72300, 72314), (1399, 72430, 72444), (1409, 72501, 72515), (1423, 72600, 72614), (1427, 72628, 72642),
-  (1429, 72642, 72656), (1433, 72670, 72684), (1439, 72711, 72726), (1447, 72767, 72782), (1451, 72794, 72810),
-  (1453, 72808, 72823), (1459, 72849, 72865), (1471, 72931, 72947), (1481, 72999, 73015), (1483, 73012, 73028),
-  (1487, 73039, 73055), (1489, 73052, 73069), (1493, 73079, 73096), (1499, 73119, 73136), (1511, 73199, 73216),
-  (1523, 73278, 73295), (1531, 73330, 73348), (1543, 73408, 73426), (1549, 73447, 73465), (1553, 73473, 73491),
-  (1559, 73511, 73530), (1567, 73562, 73581), (1571, 73588, 73607), (1579, 73638, 73658), (1583, 73664, 73683),
-  (1597, 73752, 73771), (1601, 73776, 73796), (1607, 73814, 73834), (1609, 73826, 73846), (1613, 73851, 73871),
-  (1619, 73888, 73909), (1621, 73900, 73921), (1627, 73937, 73958), (1637, 73998, 74019), (1657, 74119, 74141),
-  (1663, 74155, 74178), (1667, 74179, 74202), (1669, 74191, 74214), (1693, 74334, 74357), (1697, 74357, 74381),
-  (1699, 74369, 74393), (1709, 74427, 74451), (1721, 74497, 74522), (1723, 74509, 74533), (1733, 74566, 74591),
-  (1741, 74612, 74638), (1747, 74646, 74672), (1753, 74680, 74706), (1759, 74714, 74741), (1777, 74816, 74843),
-  (1783, 74849, 74877), (1787, 74871, 74899), (1789, 74883, 74910), (1801, 74949, 74977), (1811, 75004, 75033),
-  (1823, 75070, 75099), (1831, 75113, 75143), (1847, 75200, 75230), (1861, 75275, 75306), (1867, 75307, 75338),
-  (1871, 75328, 75360), (1873, 75339, 75371), (1877, 75360, 75392), (1879, 75370, 75403), (1889, 75423, 75456),
-  (1901, 75486, 75519), (1907, 75517, 75551), (1913, 75548, 75582), (1931, 75641, 75676), (1933, 75651, 75686),
-  (1949, 75733, 75769), (1951, 75743, 75779), (1973, 75854, 75892), (1979, 75884, 75922), (1987, 75924, 75962)
-]
-
-private def chunk3 : List (ℕ × ℕ × ℕ) := [
-  (1993, 75954, 75993), (1997, 75974, 76013), (1999, 75984, 76023), (2003, 76003, 76043), (2011, 76043, 76083),
-  (2017, 76072, 76112), (2027, 76121, 76162), (2029, 76131, 76172), (2039, 76180, 76221), (2053, 76265, 76277),
-  (2063, 76313, 76325), (2069, 76343, 76355), (2081, 76400, 76412), (2083, 76410, 76422), (2087, 76429, 76441),
-  (2089, 76439, 76451), (2099, 76486, 76498), (2111, 76543, 76555), (2113, 76553, 76565), (2129, 76628, 76640),
-  (2131, 76638, 76650), (2137, 76666, 76678), (2141, 76685, 76697), (2143, 76694, 76706), (2153, 76740, 76752),
-  (2161, 76778, 76790), (2179, 76861, 76873), (2203, 76970, 76982), (2207, 76988, 77000), (2213, 77015, 77027),
-  (2221, 77051, 77063), (2237, 77123, 77135), (2239, 77132, 77144), (2243, 77150, 77162), (2251, 77186, 77198),
-  (2267, 77256, 77269), (2269, 77265, 77277), (2273, 77283, 77295), (2281, 77318, 77330), (2287, 77344, 77356),
-  (2293, 77370, 77383), (2297, 77388, 77400), (2309, 77440, 77452), (2311, 77449, 77461), (2333, 77543, 77556),
-  (2339, 77569, 77581), (2341, 77578, 77590), (2347, 77603, 77615), (2351, 77620, 77633), (2357, 77646, 77658),
-  (2371, 77705, 77717), (2377, 77730, 77743), (2381, 77747, 77759), (2383, 77755, 77768), (2389, 77781, 77793),
-  (2393, 77797, 77810), (2399, 77822, 77835), (2411, 77872, 77885), (2417, 77897, 77910), (2423, 77922, 77934),
-  (2437, 77980, 77992), (2441, 77996, 78008), (2447, 78020, 78033), (2459, 78069, 78082), (2467, 78102, 78115),
-  (2473, 78126, 78139), (2477, 78142, 78155), (2503, 78247, 78260), (2521, 78318, 78331), (2531, 78358, 78371),
-  (2539, 78390, 78403), (2543, 78405, 78418), (2549, 78429, 78442), (2551, 78437, 78450), (2557, 78460, 78473),
-  (2579, 78546, 78559), (2591, 78592, 78606), (2593, 78600, 78613), (2609, 78661, 78675), (2617, 78692, 78706),
-  (2621, 78707, 78721), (2633, 78753, 78767), (2647, 78806, 78820), (2657, 78844, 78857), (2659, 78851, 78865),
-  (2663, 78866, 78880), (2671, 78896, 78910), (2677, 78919, 78933), (2683, 78941, 78955), (2687, 78956, 78970),
-  (2689, 78963, 78977), (2693, 78978, 78992), (2699, 79000, 79015), (2707, 79030, 79044), (2711, 79045, 79059),
-  (2713, 79052, 79066), (2719, 79074, 79089), (2729, 79111, 79125), (2731, 79118, 79133), (2741, 79155, 79169)
-]
-
-private def chunk4 : List (ℕ × ℕ × ℕ) := [
-  (2749, 79184, 79199), (2753, 79198, 79213), (2767, 79249, 79264), (2777, 79285, 79300), (2789, 79328, 79343),
-  (2791, 79336, 79351), (2797, 79357, 79372), (2801, 79371, 79386), (2803, 79378, 79394), (2819, 79435, 79451),
-  (2833, 79485, 79500), (2837, 79499, 79514), (2843, 79520, 79536), (2851, 79548, 79564), (2857, 79569, 79585),
-  (2861, 79583, 79599), (2879, 79646, 79662), (2887, 79673, 79690), (2897, 79708, 79724), (2903, 79729, 79745),
-  (2909, 79749, 79766), (2917, 79777, 79793), (2927, 79811, 79828), (2939, 79852, 79869), (2953, 79899, 79916),
-  (2957, 79913, 79930), (2963, 79933, 79950), (2969, 79953, 79970), (2971, 79960, 79977), (2999, 80054, 80071),
-  (3001, 80060, 80078), (3011, 80094, 80111), (3019, 80120, 80138), (3023, 80133, 80151), (3037, 80179, 80198),
-  (3041, 80193, 80211), (3049, 80219, 80237), (3061, 80258, 80277), (3067, 80278, 80296), (3079, 80317, 80335),
-  (3083, 80330, 80348), (3089, 80349, 80368), (3109, 80413, 80433), (3119, 80445, 80465), (3121, 80452, 80471),
-  (3137, 80503, 80523), (3163, 80585, 80605), (3167, 80598, 80618), (3169, 80604, 80624), (3181, 80642, 80662),
-  (3187, 80661, 80681), (3191, 80673, 80694), (3203, 80711, 80731), (3209, 80729, 80750), (3217, 80754, 80775),
-  (3221, 80767, 80788), (3229, 80791, 80813), (3251, 80859, 80881), (3253, 80865, 80887), (3257, 80877, 80899),
-  (3259, 80883, 80905), (3271, 80920, 80942), (3299, 81005, 81028), (3301, 81011, 81034), (3307, 81029, 81052),
-  (3313, 81047, 81070), (3319, 81065, 81088), (3323, 81077, 81101), (3329, 81095, 81119), (3331, 81101, 81125),
-  (3343, 81137, 81161), (3347, 81149, 81173), (3359, 81185, 81209), (3361, 81191, 81215), (3371, 81220, 81244),
-  (3373, 81226, 81250), (3389, 81273, 81298), (3391, 81279, 81304), (3407, 81326, 81351), (3413, 81344, 81369),
-  (3433, 81402, 81427), (3449, 81448, 81474), (3457, 81471, 81497), (3461, 81483, 81509), (3463, 81489, 81515),
-  (3467, 81500, 81526), (3469, 81506, 81532), (3491, 81569, 81595), (3499, 81591, 81618), (3511, 81626, 81653),
-  (3517, 81643, 81670), (3527, 81671, 81698), (3529, 81676, 81704), (3533, 81688, 81715), (3539, 81705, 81732),
-  (3541, 81710, 81738), (3547, 81727, 81755), (3557, 81755, 81783), (3559, 81761, 81789), (3571, 81794, 81823)
-]
-
-private def chunk5 : List (ℕ × ℕ × ℕ) := [
-  (3581, 81822, 81851), (3583, 81828, 81856), (3593, 81855, 81884), (3607, 81894, 81923), (3613, 81910, 81940),
-  (3617, 81921, 81951), (3623, 81938, 81968), (3631, 81960, 81990), (3637, 81976, 82006), (3643, 81993, 82023),
-  (3659, 82036, 82067), (3671, 82069, 82100), (3673, 82074, 82105), (3677, 82085, 82116), (3691, 82123, 82154),
-  (3697, 82139, 82171), (3701, 82150, 82181), (3709, 82171, 82203), (3719, 82198, 82230), (3727, 82219, 82252),
-  (3733, 82235, 82268), (3739, 82251, 82284), (3761, 82309, 82343), (3767, 82325, 82359), (3769, 82330, 82364),
-  (3779, 82357, 82390), (3793, 82393, 82427), (3797, 82404, 82438), (3803, 82419, 82454), (3821, 82466, 82501),
-  (3823, 82471, 82506), (3833, 82497, 82533), (3847, 82533, 82569), (3851, 82544, 82580), (3853, 82549, 82585),
-  (3863, 82575, 82611), (3877, 82610, 82647), (3881, 82621, 82657), (3889, 82641, 82678), (3907, 82687, 82724),
-  (3911, 82697, 82734), (3917, 82712, 82750), (3919, 82717, 82755), (3923, 82727, 82765), (3929, 82742, 82780),
-  (3931, 82747, 82785), (3943, 82778, 82816), (3947, 82788, 82826), (3967, 82838, 82877), (3989, 82892, 82932),
-  (4001, 82922, 82962), (4003, 82927, 82967), (4007, 82937, 82977), (4013, 82952, 82992), (4019, 82967, 83007),
-  (4021, 82971, 83012), (4027, 82986, 83027), (4049, 83040, 83082), (4051, 83045, 83086), (4057, 83060, 83101),
-  (4073, 83098, 83141), (4079, 83113, 83155), (4091, 83142, 83185), (4093, 83147, 83190), (4099, 83179, 83192),
-  (4111, 83208, 83221), (4127, 83247, 83260), (4129, 83252, 83265), (4133, 83261, 83274), (4139, 83276, 83289),
-  (4153, 83310, 83323), (4157, 83319, 83332), (4159, 83324, 83337), (4177, 83367, 83380), (4201, 83425, 83438),
-  (4211, 83448, 83461), (4217, 83463, 83476), (4219, 83467, 83480), (4229, 83491, 83504), (4231, 83496, 83509),
-  (4241, 83519, 83532), (4243, 83524, 83537), (4253, 83548, 83561), (4259, 83562, 83575), (4261, 83566, 83579),
-  (4271, 83590, 83603), (4273, 83595, 83608), (4283, 83618, 83631), (4289, 83632, 83645), (4297, 83651, 83664),
-  (4327, 83720, 83733), (4337, 83743, 83756), (4339, 83748, 83761), (4349, 83771, 83784), (4357, 83789, 83802),
-  (4363, 83803, 83816), (4373, 83826, 83839), (4391, 83867, 83880), (4397, 83881, 83894), (4409, 83908, 83921)
-]
-
-private def chunk6 : List (ℕ × ℕ × ℕ) := [
-  (4421, 83935, 83948), (4423, 83940, 83953), (4441, 83980, 83993), (4447, 83994, 84007), (4451, 84003, 84016),
-  (4457, 84016, 84029), (4463, 84030, 84043), (4481, 84070, 84083), (4483, 84074, 84087), (4493, 84097, 84110),
-  (4507, 84128, 84141), (4513, 84141, 84154), (4517, 84150, 84163), (4519, 84154, 84167), (4523, 84163, 84176),
-  (4547, 84216, 84229), (4549, 84220, 84234), (4561, 84247, 84260), (4567, 84260, 84273), (4583, 84295, 84308),
-  (4591, 84312, 84326), (4597, 84325, 84339), (4603, 84338, 84352), (4621, 84377, 84391), (4637, 84412, 84425),
-  (4639, 84416, 84430), (4643, 84425, 84438), (4649, 84438, 84451), (4651, 84442, 84455), (4657, 84455, 84468),
-  (4663, 84468, 84481), (4673, 84489, 84503), (4679, 84502, 84515), (4691, 84528, 84541), (4703, 84553, 84567),
-  (4721, 84592, 84605), (4723, 84596, 84609), (4729, 84609, 84622), (4733, 84617, 84630), (4751, 84655, 84668),
-  (4759, 84672, 84685), (4783, 84722, 84735), (4787, 84730, 84744), (4789, 84735, 84748), (4793, 84743, 84756),
-  (4799, 84755, 84769), (4801, 84760, 84773), (4813, 84785, 84798), (4817, 84793, 84806), (4831, 84822, 84835),
-  (4861, 84884, 84897), (4871, 84904, 84918), (4877, 84917, 84930), (4889, 84941, 84955), (4903, 84970, 84983),
-  (4909, 84982, 84996), (4919, 85002, 85016), (4931, 85027, 85040), (4933, 85031, 85045), (4937, 85039, 85053),
-  (4943, 85051, 85065), (4951, 85067, 85081), (4957, 85079, 85093), (4967, 85100, 85113), (4969, 85104, 85117),
-  (4973, 85112, 85125), (4987, 85140, 85153), (4993, 85152, 85166), (4999, 85164, 85178), (5003, 85172, 85186),
-  (5009, 85184, 85198), (5011, 85188, 85202), (5021, 85208, 85222), (5023, 85212, 85225), (5039, 85243, 85257),
-  (5051, 85267, 85281), (5059, 85283, 85297), (5077, 85319, 85333), (5081, 85326, 85340), (5087, 85338, 85352),
-  (5099, 85362, 85376), (5101, 85366, 85380), (5107, 85377, 85392), (5113, 85389, 85403), (5119, 85401, 85415),
-  (5147, 85455, 85470), (5153, 85467, 85481), (5167, 85494, 85509), (5171, 85502, 85516), (5179, 85517, 85532),
-  (5189, 85537, 85551), (5197, 85552, 85566), (5209, 85575, 85590), (5227, 85610, 85624), (5231, 85617, 85632),
-  (5233, 85621, 85636), (5237, 85629, 85643), (5261, 85674, 85689), (5273, 85697, 85712), (5279, 85709, 85723)
-]
-
-private def chunk7 : List (ℕ × ℕ × ℕ) := [
-  (5281, 85712, 85727), (5297, 85743, 85757), (5303, 85754, 85769), (5309, 85765, 85780), (5323, 85792, 85806),
-  (5333, 85810, 85825), (5347, 85837, 85852), (5351, 85844, 85859), (5381, 85900, 85915), (5387, 85911, 85926),
-  (5393, 85922, 85937), (5399, 85933, 85948), (5407, 85948, 85963), (5413, 85959, 85974), (5417, 85967, 85982),
-  (5419, 85970, 85986), (5431, 85992, 86008), (5437, 86003, 86019), (5441, 86011, 86026), (5443, 86014, 86030),
-  (5449, 86025, 86041), (5471, 86066, 86081), (5477, 86077, 86092), (5479, 86080, 86096), (5483, 86088, 86103),
-  (5501, 86120, 86136), (5503, 86124, 86140), (5507, 86131, 86147), (5519, 86153, 86169), (5521, 86157, 86172),
-  (5527, 86168, 86183), (5531, 86175, 86191), (5557, 86222, 86238), (5563, 86232, 86248), (5569, 86243, 86259),
-  (5573, 86250, 86266), (5581, 86265, 86281), (5591, 86283, 86299), (5623, 86340, 86356), (5639, 86368, 86384),
-  (5641, 86372, 86388), (5647, 86382, 86399), (5651, 86389, 86406), (5653, 86393, 86409), (5657, 86400, 86416),
-  (5659, 86403, 86420), (5669, 86421, 86438), (5683, 86446, 86462), (5689, 86456, 86473), (5693, 86463, 86480),
-  (5701, 86477, 86494), (5711, 86495, 86512), (5717, 86505, 86522), (5737, 86540, 86557), (5741, 86547, 86564),
-  (5743, 86551, 86568), (5749, 86561, 86578), (5779, 86613, 86630), (5783, 86620, 86637), (5791, 86634, 86651),
-  (5801, 86651, 86668), (5807, 86661, 86679), (5813, 86672, 86689), (5821, 86685, 86703), (5827, 86696, 86713),
-  (5839, 86716, 86734), (5843, 86723, 86741), (5849, 86733, 86751), (5851, 86737, 86754), (5857, 86747, 86765),
-  (5861, 86754, 86772), (5867, 86764, 86782), (5869, 86768, 86785), (5879, 86785, 86802), (5881, 86788, 86806),
-  (5897, 86815, 86833), (5903, 86825, 86843), (5923, 86859, 86877), (5927, 86866, 86884), (5939, 86886, 86904),
-  (5953, 86909, 86928), (5981, 86956, 86975), (5987, 86966, 86985), (6007, 87000, 87018), (6011, 87006, 87025),
-  (6029, 87036, 87055), (6037, 87049, 87068), (6043, 87059, 87078), (6047, 87066, 87085), (6053, 87076, 87095),
-  (6067, 87099, 87118), (6073, 87109, 87128), (6079, 87119, 87138), (6089, 87135, 87154), (6091, 87138, 87158),
-  (6101, 87155, 87174), (6113, 87174, 87194), (6121, 87187, 87207), (6131, 87204, 87223), (6133, 87207, 87227)
-]
-
-private def chunk8 : List (ℕ × ℕ × ℕ) := [
-  (6143, 87223, 87243), (6151, 87236, 87256), (6163, 87256, 87275), (6173, 87272, 87292), (6197, 87311, 87331),
-  (6199, 87314, 87334), (6203, 87320, 87340), (6211, 87333, 87353), (6217, 87343, 87363), (6221, 87349, 87369),
-  (6229, 87362, 87382), (6247, 87391, 87411), (6257, 87407, 87427), (6263, 87416, 87437), (6269, 87426, 87447),
-  (6271, 87429, 87450), (6277, 87439, 87459), (6287, 87455, 87475), (6299, 87474, 87494), (6301, 87477, 87498),
-  (6311, 87493, 87514), (6317, 87502, 87523), (6323, 87511, 87533), (6329, 87521, 87542), (6337, 87534, 87555),
-  (6343, 87543, 87564), (6353, 87559, 87580), (6359, 87568, 87590), (6361, 87571, 87593), (6367, 87581, 87602),
-  (6373, 87590, 87612), (6379, 87599, 87621), (6389, 87615, 87637), (6397, 87628, 87649), (6421, 87665, 87687),
-  (6427, 87674, 87696), (6449, 87708, 87731), (6451, 87711, 87734), (6469, 87739, 87762), (6473, 87745, 87768),
-  (6481, 87758, 87780), (6491, 87773, 87796), (6521, 87819, 87842), (6529, 87831, 87854), (6547, 87859, 87882),
-  (6551, 87865, 87888), (6553, 87868, 87891), (6563, 87883, 87906), (6569, 87892, 87916), (6571, 87895, 87919),
-  (6577, 87904, 87928), (6581, 87910, 87934), (6599, 87938, 87961), (6607, 87950, 87973), (6619, 87968, 87992),
-  (6637, 87995, 88019), (6653, 88019, 88043), (6659, 88028, 88052), (6661, 88031, 88055), (6673, 88049, 88073),
-  (6679, 88058, 88082), (6689, 88073, 88097), (6691, 88076, 88100), (6701, 88091, 88115), (6703, 88094, 88118),
-  (6709, 88102, 88127), (6719, 88117, 88142), (6733, 88138, 88163), (6737, 88144, 88169), (6761, 88179, 88205),
-  (6763, 88182, 88208), (6779, 88206, 88231), (6781, 88209, 88234), (6791, 88223, 88249), (6793, 88226, 88252),
-  (6803, 88241, 88267), (6823, 88270, 88296), (6827, 88276, 88302), (6829, 88279, 88305), (6833, 88285, 88311),
-  (6841, 88297, 88323), (6857, 88320, 88346), (6863, 88329, 88355), (6869, 88337, 88364), (6871, 88340, 88367),
-  (6883, 88358, 88384), (6899, 88381, 88407), (6907, 88392, 88419), (6911, 88398, 88425), (6917, 88407, 88434),
-  (6947, 88450, 88477), (6949, 88453, 88480), (6959, 88467, 88494), (6961, 88470, 88497), (6967, 88478, 88506),
-  (6971, 88484, 88512), (6977, 88493, 88520), (6983, 88501, 88529), (6991, 88513, 88540), (6997, 88521, 88549)
-]
-
-private def chunk9 : List (ℕ × ℕ × ℕ) := [
-  (7001, 88527, 88555), (7013, 88544, 88572), (7019, 88552, 88580), (7027, 88564, 88592), (7039, 88581, 88609),
-  (7043, 88586, 88615), (7057, 88606, 88635), (7069, 88623, 88652), (7079, 88637, 88666), (7103, 88671, 88700),
-  (7109, 88679, 88708), (7121, 88696, 88725), (7127, 88704, 88734), (7129, 88707, 88736), (7151, 88738, 88767),
-  (7159, 88749, 88779), (7177, 88774, 88804), (7187, 88788, 88818), (7193, 88796, 88826), (7207, 88815, 88846),
-  (7211, 88821, 88851), (7213, 88824, 88854), (7219, 88832, 88862), (7229, 88846, 88876), (7237, 88857, 88887),
-  (7243, 88865, 88896), (7247, 88870, 88901), (7253, 88878, 88909), (7283, 88920, 88951), (7297, 88939, 88970),
-  (7307, 88952, 88984), (7309, 88955, 88987), (7321, 88971, 89003), (7331, 88985, 89017), (7333, 88988, 89019),
-  (7349, 89009, 89041), (7351, 89012, 89044), (7369, 89036, 89069), (7393, 89068, 89101), (7411, 89093, 89126),
-  (7417, 89101, 89134), (7433, 89122, 89155), (7451, 89146, 89179), (7457, 89154, 89188), (7459, 89157, 89190),
-  (7477, 89181, 89214), (7481, 89186, 89220), (7487, 89194, 89228), (7489, 89197, 89230), (7499, 89210, 89244),
-  (7507, 89220, 89255), (7517, 89234, 89268), (7523, 89242, 89276), (7529, 89249, 89284), (7537, 89260, 89295),
-  (7541, 89265, 89300), (7547, 89273, 89308), (7549, 89276, 89310), (7559, 89289, 89324), (7561, 89292, 89326),
-  (7573, 89307, 89342), (7577, 89312, 89348), (7583, 89320, 89356), (7589, 89328, 89363), (7591, 89331, 89366),
-  (7603, 89346, 89382), (7607, 89352, 89387), (7621, 89370, 89406), (7639, 89393, 89429), (7643, 89399, 89434),
-  (7649, 89406, 89442), (7669, 89432, 89469), (7673, 89437, 89474), (7681, 89448, 89484), (7687, 89455, 89492),
-  (7691, 89461, 89497), (7699, 89471, 89508), (7703, 89476, 89513), (7717, 89494, 89531), (7723, 89502, 89539),
-  (7727, 89507, 89544), (7741, 89525, 89562), (7753, 89540, 89578), (7757, 89545, 89583), (7759, 89548, 89585),
-  (7789, 89586, 89624), (7793, 89591, 89629), (7817, 89622, 89660), (7823, 89629, 89668), (7829, 89637, 89675),
-  (7841, 89652, 89691), (7853, 89667, 89706), (7867, 89685, 89724), (7873, 89692, 89731), (7877, 89697, 89737),
-  (7879, 89700, 89739), (7883, 89705, 89744), (7901, 89727, 89767), (7907, 89735, 89775), (7919, 89750, 89790)
-]
-
-private lemma chunk0_len : chunk0.length = 100 := by decide
-private lemma chunk1_len : chunk1.length = 100 := by decide
-private lemma chunk2_len : chunk2.length = 100 := by decide
-private lemma chunk3_len : chunk3.length = 100 := by decide
-private lemma chunk4_len : chunk4.length = 100 := by decide
-private lemma chunk5_len : chunk5.length = 100 := by decide
-private lemma chunk6_len : chunk6.length = 100 := by decide
-private lemma chunk7_len : chunk7.length = 100 := by decide
-private lemma chunk8_len : chunk8.length = 100 := by decide
-private lemma chunk9_len : chunk9.length = 100 := by decide
-
-private lemma chunk0_ne : chunk0 ≠ [] := by decide
-private lemma chunk1_ne : chunk1 ≠ [] := by decide
-private lemma chunk2_ne : chunk2 ≠ [] := by decide
-private lemma chunk3_ne : chunk3 ≠ [] := by decide
-private lemma chunk4_ne : chunk4 ≠ [] := by decide
-private lemma chunk5_ne : chunk5 ≠ [] := by decide
-private lemma chunk6_ne : chunk6 ≠ [] := by decide
-private lemma chunk7_ne : chunk7 ≠ [] := by decide
-private lemma chunk8_ne : chunk8 ≠ [] := by decide
-private lemma chunk9_ne : chunk9 ≠ [] := by decide
-
-private lemma chunk0_last : (chunk0.getLast chunk0_ne).1 = 541 := by decide
-private lemma chunk1_last : (chunk1.getLast chunk1_ne).1 = 1223 := by decide
-private lemma chunk2_last : (chunk2.getLast chunk2_ne).1 = 1987 := by decide
-private lemma chunk3_last : (chunk3.getLast chunk3_ne).1 = 2741 := by decide
-private lemma chunk4_last : (chunk4.getLast chunk4_ne).1 = 3571 := by decide
-private lemma chunk5_last : (chunk5.getLast chunk5_ne).1 = 4409 := by decide
-private lemma chunk6_last : (chunk6.getLast chunk6_ne).1 = 5279 := by decide
-private lemma chunk7_last : (chunk7.getLast chunk7_ne).1 = 6133 := by decide
-private lemma chunk8_last : (chunk8.getLast chunk8_ne).1 = 6997 := by decide
-
-private lemma chunk0_ok : checkChunk 0 chunk0 = true := by decide
-private lemma chunk1_ok : checkChunk 541 chunk1 = true := by decide
-private lemma chunk2_ok : checkChunk 1223 chunk2 = true := by decide
-private lemma chunk3_ok : checkChunk 1987 chunk3 = true := by decide
-private lemma chunk4_ok : checkChunk 2741 chunk4 = true := by decide
-private lemma chunk5_ok : checkChunk 3571 chunk5 = true := by decide
-private lemma chunk6_ok : checkChunk 4409 chunk6 = true := by decide
-private lemma chunk7_ok : checkChunk 5279 chunk7 = true := by decide
-private lemma chunk8_ok : checkChunk 6133 chunk8 = true := by decide
-private lemma chunk9_ok : checkChunk 6997 chunk9 = true := by decide
-
-private def pTriples : List (ℕ × ℕ × ℕ) :=
-  chunk0 ++ chunk1 ++ chunk2 ++ chunk3 ++ chunk4 ++ chunk5 ++ chunk6 ++ chunk7 ++ chunk8 ++ chunk9
-
-private lemma checkChunk_append (prev : ℕ) (a b : List (ℕ × ℕ × ℕ)) (ha : a ≠ [])
-    (h1 : checkChunk prev a = true) (h2 : checkChunk (a.getLast ha).1 b = true) :
-    checkChunk prev (a ++ b) = true := by
-  induction a generalizing prev with
-  | nil => exact (ha rfl).elim
-  | cons t rest ih =>
-    rcases t with ⟨p, lo, hi⟩
-    simp only [List.cons_append, checkChunk, Bool.and_eq_true] at h1 ⊢
-    refine ⟨h1.1, ?_⟩
-    cases rest with
-    | nil =>
-      simpa using h2
-    | cons t' rest' =>
-      exact ih p (by simp) h1.2 h2
-
-private lemma pTriples_check : checkChunk 0 pTriples = true := by
-  unfold pTriples
-  have h01 : checkChunk 0 (chunk0 ++ chunk1) = true :=
-    checkChunk_append 0 chunk0 chunk1 chunk0_ne chunk0_ok (by rw [chunk0_last]; exact chunk1_ok)
-  have h02 : checkChunk 0 (chunk0 ++ chunk1 ++ chunk2) = true :=
-    checkChunk_append 0 _ chunk2 (by simp [chunk1_ne]) h01
-      (by rw [List.getLast_append_of_ne_nil _ chunk1_ne, chunk1_last]; exact chunk2_ok)
-  have h03 : checkChunk 0 (chunk0 ++ chunk1 ++ chunk2 ++ chunk3) = true :=
-    checkChunk_append 0 _ chunk3 (by simp [chunk2_ne]) h02
-      (by rw [List.getLast_append_of_ne_nil _ chunk2_ne, chunk2_last]; exact chunk3_ok)
-  have h04 : checkChunk 0 (chunk0 ++ chunk1 ++ chunk2 ++ chunk3 ++ chunk4) = true :=
-    checkChunk_append 0 _ chunk4 (by simp [chunk3_ne]) h03
-      (by rw [List.getLast_append_of_ne_nil _ chunk3_ne, chunk3_last]; exact chunk4_ok)
-  have h05 : checkChunk 0 (chunk0 ++ chunk1 ++ chunk2 ++ chunk3 ++ chunk4 ++ chunk5) = true :=
-    checkChunk_append 0 _ chunk5 (by simp [chunk4_ne]) h04
-      (by rw [List.getLast_append_of_ne_nil _ chunk4_ne, chunk4_last]; exact chunk5_ok)
-  have h06 : checkChunk 0 (chunk0 ++ chunk1 ++ chunk2 ++ chunk3 ++ chunk4 ++ chunk5 ++ chunk6) = true :=
-    checkChunk_append 0 _ chunk6 (by simp [chunk5_ne]) h05
-      (by rw [List.getLast_append_of_ne_nil _ chunk5_ne, chunk5_last]; exact chunk6_ok)
-  have h07 : checkChunk 0 (chunk0 ++ chunk1 ++ chunk2 ++ chunk3 ++ chunk4 ++ chunk5 ++ chunk6 ++ chunk7) = true :=
-    checkChunk_append 0 _ chunk7 (by simp [chunk6_ne]) h06
-      (by rw [List.getLast_append_of_ne_nil _ chunk6_ne, chunk6_last]; exact chunk7_ok)
-  have h08 : checkChunk 0 (chunk0 ++ chunk1 ++ chunk2 ++ chunk3 ++ chunk4 ++ chunk5 ++ chunk6 ++ chunk7 ++ chunk8) = true :=
-    checkChunk_append 0 _ chunk8 (by simp [chunk7_ne]) h07
-      (by rw [List.getLast_append_of_ne_nil _ chunk7_ne, chunk7_last]; exact chunk8_ok)
-  exact checkChunk_append 0 _ chunk9 (by simp [chunk8_ne]) h08
-    (by rw [List.getLast_append_of_ne_nil _ chunk8_ne, chunk8_last]; exact chunk9_ok)
-
-private lemma pTriples_len : pTriples.length = 1000 := by
-  simp [pTriples, chunk0_len, chunk1_len, chunk2_len, chunk3_len, chunk4_len,
-    chunk5_len, chunk6_len, chunk7_len, chunk8_len, chunk9_len]
-
-private lemma pTriples_get (j : ℕ) (hj : j < 1000) :
-    pTriples[j]'(by rw [pTriples_len]; exact hj) =
-      (nthP j, logLoInt (nthP j), logHiInt (nthP j)) := by
-  have h := (checkChunk_sound 0 0 pTriples (by decide) pTriples_check).1 j
-    (by rw [pTriples_len]; exact hj)
-  simpa using h
-
-private lemma nthP_eq_fst (j : ℕ) (hj : j < 1000) :
-    nthP j = (pTriples[j]'(by rw [pTriples_len]; exact hj)).1 := by
-  rw [pTriples_get j hj]
-
-private lemma nthP_17_eq : nthP 17 = 61 := by
-  have h := (checkChunk_sound 0 0 chunk0 (by decide) chunk0_ok).1 17 (by rw [chunk0_len]; decide)
-  have h1 : (chunk0[17]'(by rw [chunk0_len]; decide)).1 = 61 := by decide
-  rw [← h1, h]
-
-private lemma nthP_499_eq : nthP 499 = 3571 := by
-  have h499 : pTriples[499]'(by rw [pTriples_len]; decide) = chunk4[99]'(by rw [chunk4_len]; decide) := by
-    simp [pTriples, chunk0_len, chunk1_len, chunk2_len, chunk3_len, chunk4_len]
-  have hval : (chunk4[99]'(by rw [chunk4_len]; decide)).1 = 3571 := by decide
-  rw [nthP_eq_fst 499 (by decide), h499, hval]
-
-private lemma nthP_999_eq : nthP 999 = 7919 := by
-  have h999 : pTriples[999]'(by rw [pTriples_len]; decide) = chunk9[99]'(by rw [chunk9_len]; decide) := by
-    simp [pTriples, chunk0_len, chunk1_len, chunk2_len, chunk3_len, chunk4_len,
-      chunk5_len, chunk6_len, chunk7_len, chunk8_len]
-  have hval : (chunk9[99]'(by rw [chunk9_len]; decide)).1 = 7919 := by decide
-  rw [nthP_eq_fst 999 (by decide), h999, hval]
-
-private lemma nthP_lt_2pow32 (j : ℕ) (hj : j < 1000) : nthP j < 2 ^ 32 := by
-  have hle : nthP j ≤ nthP 999 := (Nat.nth_strictMono Nat.infinite_setOfPred_prime).monotone (by omega)
-  rw [nthP_999_eq] at hle
-  omega
-
-private lemma logLo_nthP_le (j : ℕ) (hj : j < 1000) :
-    (logLoInt (nthP j) : ℝ) ≤ 10000 * Real.log (nthP j : ℝ) :=
-  logLoInt_le (Nat.prime_nth_prime j).pos (nthP_lt_2pow32 j hj)
-
-private lemma le_logHi_nthP (j : ℕ) (hj : j < 1000) :
-    10000 * Real.log (nthP j : ℝ) ≤ (logHiInt (nthP j) : ℝ) :=
-  le_logHiInt (Nat.prime_nth_prime j).pos (nthP_lt_2pow32 j hj)
-
-private lemma prod_range_eq_take_prod (n : ℕ) (hn : n ≤ 1000) :
-    (∏ j ∈ Finset.range n, nthP j) = ((pTriples.take n).map Prod.fst).prod := by
-  induction n with
-  | zero => simp
-  | succ k ih =>
-    rw [Finset.prod_range_succ, ih (by omega), nthP_eq_fst k (by omega)]
-    have hk : k < pTriples.length := by rw [pTriples_len]; omega
-    rw [List.take_succ_eq_append_getElem hk, List.map_append, List.prod_append]
-    simp
-
-private lemma primorial_222_lt :
-    (∏ j ∈ Finset.range 222, nthP j) < 2 ^ 1944 := by
-  rw [prod_range_eq_take_prod 222 (by decide)]
-  have htake : pTriples.take 222 = chunk0 ++ chunk1 ++ chunk2.take 22 := by
-    have hlen : (chunk0 ++ chunk1 ++ chunk2).length = 300 := by simp [chunk0_len, chunk1_len, chunk2_len]
-    have hassoc : pTriples = (chunk0 ++ chunk1 ++ chunk2) ++
-        (chunk3 ++ chunk4 ++ chunk5 ++ chunk6 ++ chunk7 ++ chunk8 ++ chunk9) := by
-      simp [pTriples, List.append_assoc]
-    rw [hassoc, List.take_append_of_le_length (by omega)]
-    rw [List.take_append]
-    have hlen01 : (chunk0 ++ chunk1).length = 200 := by simp [chunk0_len, chunk1_len]
-    rw [List.take_of_length_le (by omega), hlen01]
-  rw [htake, List.map_append, List.map_append, List.prod_append, List.prod_append]
-  rw [show (2 : ℕ) ^ 1944 = (2 ^ 243) ^ 8 by rw [← pow_mul]]
-  decide
-
-/-! ### Section 3: Fast literal-table certificate for `111 ≤ m < 500` -/
-
-private def smallDataLit : List (ℕ × ℕ × ℕ × ℕ) := [
-  (2, 6931, 6933, 181468), (3, 10984, 10993, 186064), (5, 16093, 16097, 189891),
-  (7, 19451, 19471, 191784), (11, 23977, 23984, 193862), (13, 25644, 25660, 194550),
-  (17, 28330, 28335, 195546), (19, 29442, 29448, 195931), (23, 31352, 31362, 196559),
-  (29, 33662, 33687, 197270), (31, 34323, 34355, 197464), (37, 36106, 36113, 197970),
-  (41, 37133, 37140, 198250), (43, 37609, 37617, 198377), (47, 38498, 38509, 198610),
-  (53, 39696, 39715, 198916), (59, 40763, 40790, 199180)
-]
-
-private lemma smallDataLit_len : smallDataLit.length = 17 := by decide
-
-private lemma smallDataLit_match :
-    smallDataLit == (chunk0.take 17).map (fun t => (t.1, t.2.1, t.2.2, logLoInt (10985 * t.2.1))) := by
-  decide
-
-private lemma smallDataLit_precond :
-    smallDataLit.all (fun t => decide (0 < t.2.1) && decide (10985 * t.2.1 < 2 ^ 32)) = true := by
-  decide
-
-private lemma smallDataLit_get (j : ℕ) (hj : j < 17) :
-    smallDataLit[j]'(by rw [smallDataLit_len]; exact hj) =
-      (nthP j, logLoInt (nthP j), logHiInt (nthP j), logLoInt (10985 * logLoInt (nthP j))) := by
-  have heq : smallDataLit = (chunk0.take 17).map (fun t => (t.1, t.2.1, t.2.2, logLoInt (10985 * t.2.1))) :=
-    beq_iff_eq.mp smallDataLit_match
-  have hc0 : chunk0[j]'(by rw [chunk0_len]; omega) =
-      (nthP j, logLoInt (nthP j), logHiInt (nthP j)) := by
-    have h := (checkChunk_sound 0 0 chunk0 (by decide) chunk0_ok).1 j (by rw [chunk0_len]; omega)
-    simpa using h
-  simp only [heq, List.getElem_map, List.getElem_take, hc0]
-
-private lemma smallDataLit_bounds (j : ℕ) (hj : j < 17) :
-    0 < logLoInt (nthP j) ∧ 10985 * logLoInt (nthP j) < 2 ^ 32 := by
-  have hall := List.all_eq_true.mp smallDataLit_precond
-  have hmem : smallDataLit[j]'(by rw [smallDataLit_len]; exact hj) ∈ smallDataLit := List.getElem_mem _
-  have h := hall _ hmem
-  rw [smallDataLit_get j hj] at h
-  simpa [Bool.and_eq_true, decide_eq_true_eq] using h
-
-private def excessCount (Q : ℕ) : List (ℕ × ℕ × ℕ × ℕ) → ℕ
-  | [] => 0
-  | (p, _, _, _) :: rest => (if p * p < Q then 1 else 0) + excessCount Q rest
-
-private def excessTPos (Q Qlo : ℕ) : List (ℕ × ℕ × ℕ × ℕ) → ℕ
-  | [] => 0
-  | (p, _, hi, _) :: rest =>
-      (if p * p < Q then (2 * 10987 * hi) / Qlo + 1 else 0) + excessTPos Q Qlo rest
-
-private def excessNeg (Q : ℕ) : List (ℕ × ℕ × ℕ × ℕ) → ℕ
-  | [] => 0
-  | (p, _, _, logLoB) :: rest =>
-      (if p * p < Q then 2 * logLoB + 21970 else 0) + excessNeg Q rest
-
-private lemma excessBounds_sound (m : ℕ) (hm1 : 111 ≤ m) (hm2 : m < 500)
-    (hQlo_pos : 0 < logLoInt (nthP m))
-    (hAj_lt : logHiInt (nthP m) * 10000 < 2 ^ 32) :
-    let Q := nthP m
-    let Qlo := logLoInt Q
-    let Qhi := logHiInt Q
-    let logHiAj := logHiInt (Qhi * 10000)
-    let α : ℝ := Real.log 3 / Real.log (Q : ℝ)
-    10000 * (∑ j ∈ (Finset.range m).filter (fun j => (nthP j : ℝ) < (Q : ℝ).sqrt),
-      (2 * Real.log (1 / (α * Real.log (nthP j : ℝ))) - 2 * Real.log 3 + 2 * α * Real.log (nthP j : ℝ)))
-      ≤ ((2 * excessCount Q smallDataLit * logHiAj + excessTPos Q Qlo smallDataLit : ℕ) : ℝ) -
-        ((excessNeg Q smallDataLit : ℕ) : ℝ) := by
-  intro Q Qlo Qhi logHiAj α
-  have hQ_pos : (0 : ℝ) < (Q : ℝ) := by exact_mod_cast (Nat.prime_nth_prime m).pos
-  have hlogQ_pos : 0 < Real.log (Q : ℝ) := Real.log_pos (by exact_mod_cast (Nat.prime_nth_prime m).one_lt)
-  have hQlo_le : (Qlo : ℝ) ≤ 10000 * Real.log (Q : ℝ) := logLo_nthP_le m (by omega)
-  have hQhi_ge : 10000 * Real.log (Q : ℝ) ≤ (Qhi : ℝ) := le_logHi_nthP m (by omega)
-  have hQlo_rpos : (0 : ℝ) < (Qlo : ℝ) := by exact_mod_cast hQlo_pos
-  have hQhi_pos : 0 < Qhi := by
-    have : (0 : ℝ) < (Qhi : ℝ) := by linarith only [hQhi_ge, hlogQ_pos]
-    exact_mod_cast this
-  have hfilt : (Finset.range m).filter (fun j => (nthP j : ℝ) < (Q : ℝ).sqrt) =
-      (Finset.range 17).filter (fun j => nthP j * nthP j < Q) := by
-    ext j
-    simp only [Finset.mem_filter, Finset.mem_range]
-    constructor
-    · rintro ⟨hjm, hlt⟩
-      have hsq : (nthP j : ℝ) ^ 2 < (Q : ℝ) := (Real.lt_sqrt (Nat.cast_nonneg _)).mp hlt
-      have hnat : nthP j * nthP j < Q := by
-        have : ((nthP j * nthP j : ℕ) : ℝ) < (Q : ℝ) := by
-          rw [Nat.cast_mul]
-          nlinarith only [hsq]
-        exact_mod_cast this
-      have hj17 : j < 17 := by
-        by_contra hge
-        have hp17 : 61 ≤ nthP j := by
-          rw [← nthP_17_eq]
-          exact (Nat.nth_strictMono Nat.infinite_setOfPred_prime).monotone (by omega)
-        have hQ499 : Q ≤ 3571 := by
-          rw [← nthP_499_eq]
-          exact (Nat.nth_strictMono Nat.infinite_setOfPred_prime).monotone (by omega)
-        nlinarith only [hp17, hQ499, hnat]
-      exact ⟨hj17, hnat⟩
-    · rintro ⟨hj17, hnat⟩
-      refine ⟨by omega, ?_⟩
-      rw [Real.lt_sqrt (Nat.cast_nonneg _)]
-      have hcast : ((nthP j * nthP j : ℕ) : ℝ) < (Q : ℝ) := by exact_mod_cast hnat
-      rw [Nat.cast_mul] at hcast
-      nlinarith only [hcast]
-  rw [hfilt]
-  have hterm : ∀ j, j < 17 → nthP j * nthP j < Q →
-      10000 * (2 * Real.log (1 / (α * Real.log (nthP j : ℝ))) - 2 * Real.log 3 +
-        2 * α * Real.log (nthP j : ℝ)) ≤
-      ((2 * logHiAj + ((2 * 10987 * logHiInt (nthP j)) / Qlo + 1) : ℕ) : ℝ) -
-      ((2 * logLoInt (10985 * logLoInt (nthP j)) + 21970 : ℕ) : ℝ) := by
-    intro j hj _
-    have hlogp_pos : 0 < Real.log (nthP j : ℝ) :=
-      Real.log_pos (by exact_mod_cast (Nat.prime_nth_prime j).one_lt)
-    have hjb := smallDataLit_bounds j hj
-    have hplo_le : (logLoInt (nthP j) : ℝ) ≤ 10000 * Real.log (nthP j : ℝ) :=
-      logLo_nthP_le j (by omega)
-    have hphi_ge : 10000 * Real.log (nthP j : ℝ) ≤ (logHiInt (nthP j) : ℝ) :=
-      le_logHi_nthP j (by omega)
-    have hinv_eq : 1 / (α * Real.log (nthP j : ℝ)) =
-        Real.log (Q : ℝ) / (Real.log 3 * Real.log (nthP j : ℝ)) := by
-      dsimp only [α]; field_simp
-    have hB_pos : (0 : ℝ) < ((10985 * logLoInt (nthP j) : ℕ) : ℝ) := by
-      exact_mod_cast Nat.mul_pos (by decide) hjb.1
-    have hdiv_le : Real.log (Q : ℝ) / (Real.log 3 * Real.log (nthP j : ℝ)) ≤
-        ((Qhi * 10000 : ℕ) : ℝ) / ((10985 * logLoInt (nthP j) : ℕ) : ℝ) := by
-      rw [div_le_div_iff₀ (mul_pos (by linarith only [log_three_lo]) hlogp_pos) hB_pos]
-      push_cast
-      have hmul1 : (10985 : ℝ) * (logLoInt (nthP j) : ℝ) ≤
-          10000 * 10000 * (Real.log 3 * Real.log (nthP j : ℝ)) := by
-        have h3 : (10985 : ℝ) ≤ 10000 * Real.log 3 := by linarith only [log_three_lo]
-        have hlo_nn : (0 : ℝ) ≤ (logLoInt (nthP j) : ℝ) := Nat.cast_nonneg _
-        nlinarith only [h3, hplo_le, hlo_nn, hlogp_pos]
-      nlinarith only [hQhi_ge, hmul1, hlogQ_pos, hlogp_pos]
-    have hlog_inv : 10000 * Real.log (1 / (α * Real.log (nthP j : ℝ))) ≤
-        (logHiAj : ℝ) - (logLoInt (10985 * logLoInt (nthP j)) : ℝ) := by
-      rw [hinv_eq]
-      have h1 := Real.log_le_log (div_pos hlogQ_pos (mul_pos (by linarith only [log_three_lo]) hlogp_pos)) hdiv_le
-      have hA_ne : ((Qhi * 10000 : ℕ) : ℝ) ≠ 0 := by exact_mod_cast (Nat.mul_pos hQhi_pos (by decide)).ne'
-      rw [Real.log_div hA_ne hB_pos.ne'] at h1
-      have hA_hi := le_logHiInt (n := Qhi * 10000) (Nat.mul_pos hQhi_pos (by decide)) hAj_lt
-      have hB_lo := logLoInt_le (n := 10985 * logLoInt (nthP j))
-        (Nat.mul_pos (by decide) hjb.1) hjb.2
-      dsimp only [logHiAj]
-      linarith only [h1, hA_hi, hB_lo]
-    have h2ap : 10000 * (2 * α * Real.log (nthP j : ℝ)) ≤
-        (((2 * 10987 * logHiInt (nthP j)) / Qlo + 1 : ℕ) : ℝ) := by
-      have hnum : 10000 * (2 * Real.log 3 * Real.log (nthP j : ℝ)) ≤
-          ((2 * 10987 * logHiInt (nthP j) : ℕ) : ℝ) / 10000 := by
-        push_cast
-        have h3 : 10000 * Real.log 3 ≤ 10987 := by linarith only [log_three_hi]
-        nlinarith only [h3, hphi_ge, hlogp_pos]
-      have hfrac : 10000 * (2 * α * Real.log (nthP j : ℝ)) ≤
-          ((2 * 10987 * logHiInt (nthP j) : ℕ) : ℝ) / (Qlo : ℝ) := by
-        dsimp only [α]
-        have heq : 10000 * (2 * (Real.log 3 / Real.log (Q : ℝ)) * Real.log (nthP j : ℝ)) =
-            (10000 * (2 * Real.log 3 * Real.log (nthP j : ℝ))) / Real.log (Q : ℝ) := by ring
-        rw [heq, div_le_div_iff₀ hlogQ_pos hQlo_rpos]
-        nlinarith only [hnum, hQlo_le, hQlo_rpos, hlogQ_pos]
-      have hceil_nat : 2 * 10987 * logHiInt (nthP j) ≤
-          Qlo * ((2 * 10987 * logHiInt (nthP j)) / Qlo + 1) := by
-        have := Nat.lt_div_mul_add hQlo_pos (a := 2 * 10987 * logHiInt (nthP j))
-        linarith
-      have hceil : ((2 * 10987 * logHiInt (nthP j) : ℕ) : ℝ) / (Qlo : ℝ) ≤
-          (((2 * 10987 * logHiInt (nthP j)) / Qlo + 1 : ℕ) : ℝ) := by
-        rw [div_le_iff₀ hQlo_rpos]
-        have : ((2 * 10987 * logHiInt (nthP j) : ℕ) : ℝ) ≤
-            (Qlo : ℝ) * (((2 * 10987 * logHiInt (nthP j)) / Qlo + 1 : ℕ) : ℝ) := by
-          exact_mod_cast hceil_nat
-        linarith only [this]
-      linarith only [hfrac, hceil]
-    have h2log3 : (21970 : ℝ) ≤ 10000 * (2 * Real.log 3) := by linarith only [log_three_lo]
-    push_cast at h2ap ⊢
-    linarith only [hlog_inv, h2ap, h2log3]
-  have hind : ∀ k : ℕ, k ≤ 17 →
-      10000 * (∑ j ∈ (Finset.Ico (17 - k) 17).filter (fun j => nthP j * nthP j < Q),
-        (2 * Real.log (1 / (α * Real.log (nthP j : ℝ))) - 2 * Real.log 3 + 2 * α * Real.log (nthP j : ℝ)))
-        ≤ ((2 * excessCount Q (smallDataLit.drop (17 - k)) * logHiAj +
-            excessTPos Q Qlo (smallDataLit.drop (17 - k)) : ℕ) : ℝ) -
-          ((excessNeg Q (smallDataLit.drop (17 - k)) : ℕ) : ℝ) := by
-    intro k hk
-    induction k with
-    | zero =>
-      have hdrop : smallDataLit.drop 17 = [] := List.drop_eq_nil_of_le (by rw [smallDataLit_len])
-      simp [hdrop, excessCount, excessTPos, excessNeg]
-    | succ k ih =>
-      have hk17 : 17 - (k + 1) < 17 := by omega
-      have hidx : 17 - (k + 1) + 1 = 17 - k := by omega
-      have hdrop : smallDataLit.drop (17 - (k + 1)) =
-          smallDataLit[17 - (k + 1)]'(by rw [smallDataLit_len]; exact hk17) :: smallDataLit.drop (17 - k) := by
-        rw [List.drop_eq_getElem_cons (by rw [smallDataLit_len]; exact hk17), hidx]
-      have hih := ih (by omega)
-      rw [hdrop, smallDataLit_get (17 - (k + 1)) hk17]
-      simp only [excessCount, excessTPos, excessNeg]
-      have hIco : Finset.Ico (17 - (k + 1)) 17 = insert (17 - (k + 1)) (Finset.Ico (17 - k) 17) := by
-        ext j
-        simp only [Finset.mem_Ico, Finset.mem_insert]
-        omega
-      have hnotmem : 17 - (k + 1) ∉ (Finset.Ico (17 - k) 17).filter (fun j => nthP j * nthP j < Q) := by
-        simp only [Finset.mem_filter, Finset.mem_Ico]
-        omega
-      rw [hIco, Finset.filter_insert]
-      split_ifs with hlt
-      · rw [Finset.sum_insert hnotmem, mul_add]
-        have ht := hterm (17 - (k + 1)) hk17 hlt
-        push_cast at ht hih ⊢
-        linarith only [ht, hih]
-      · simp only [zero_add]
-        exact hih
-  have h17 := hind 17 le_rfl
-  have hico0 : Finset.Ico 0 17 = Finset.range 17 := by
-    ext j
-    simp only [Finset.mem_Ico, Finset.mem_range]
-    omega
-  simpa only [Nat.sub_self, List.drop_zero, hico0] using h17
-
-private def checkSteps (sd : List (ℕ × ℕ × ℕ × ℕ)) :
-    ℕ → List (ℕ × ℕ × ℕ) → List (ℕ × ℕ × ℕ) →
-    ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool
-  | _, [], _, _, _, _, _, _, _ => true
-  | m, (Q, Qlo, Qhi) :: rest1, (_, lo2, hi2) :: (_, _, hi21) :: rest2,
-      sLo, sHi1, sHi2, sEvLo, sEvHi, sOdHi =>
-    let sHi2p := sHi2 + hi2 + hi21
-    let ok :=
-      if 111 ≤ m then
-        let okSub := decide (sHi1 + sLo ≤ sHi2p) && decide (0 < Qlo) && decide (Qhi * 10000 < 2 ^ 32)
-        let deltaHi := sHi2p - (sHi1 + sLo)
-        let aDeltaHi := (10987 * deltaHi) / Qlo + 1
-        let logHiAj := logHiInt (Qhi * 10000)
-        let exPos := 2 * excessCount Q sd * logHiAj + excessTPos Q Qlo sd
-        let exNeg := excessNeg Q sd
-        let log2Aub := sEvHi / 6931
-        let okL2 := decide (log2Aub + 1 < 2 ^ 32)
-        let lhs := 27728 + 2 * logHiInt (log2Aub + 1) + sOdHi + 21 + 2 * m * 10987 + aDeltaHi + exPos
-        let rhs := m * 27724 + sEvLo + exNeg
-        okSub && okL2 && decide (lhs ≤ rhs)
-      else true
-    ok && checkSteps sd (m + 1) rest1 rest2
-      (sLo + Qlo) (sHi1 + Qhi) sHi2p (sEvLo + lo2) (sEvHi + hi2) (sOdHi + hi21)
-  | _, _, _, _, _, _, _, _, _ => false
-
-set_option maxRecDepth 8192 in
-private lemma checkSteps_ok :
-    checkSteps smallDataLit 0 (pTriples.take 500) pTriples 0 0 0 0 0 0 = true := by
-  decide
-
-private lemma checkSteps_sound (k : ℕ) (hk : k ≤ 500) :
-    let m := 500 - k
-    checkSteps smallDataLit m ((pTriples.take 500).drop m) (pTriples.drop (2 * m))
-      (∑ j ∈ Finset.range m, logLoInt (nthP j))
-      (∑ j ∈ Finset.range m, logHiInt (nthP j))
-      (∑ j ∈ Finset.range (2 * m), logHiInt (nthP j))
-      (∑ i ∈ Finset.range m, logLoInt (nthP (2 * i)))
-      (∑ i ∈ Finset.range m, logHiInt (nthP (2 * i)))
-      (∑ i ∈ Finset.range m, logHiInt (nthP (2 * i + 1))) = true →
-    ∀ n : ℕ, m ≤ n → n < 500 → 111 ≤ n →
-      let Q := nthP n
-      let Qlo := logLoInt Q
-      let Qhi := logHiInt Q
-      let sLo := ∑ j ∈ Finset.range n, logLoInt (nthP j)
-      let sHi1 := ∑ j ∈ Finset.range n, logHiInt (nthP j)
-      let sHi2p := ∑ j ∈ Finset.range (2 * n + 2), logHiInt (nthP j)
-      let sEvLo := ∑ i ∈ Finset.range n, logLoInt (nthP (2 * i))
-      let sEvHi := ∑ i ∈ Finset.range n, logHiInt (nthP (2 * i))
-      let sOdHi := ∑ i ∈ Finset.range n, logHiInt (nthP (2 * i + 1))
-      let deltaHi := sHi2p - (sHi1 + sLo)
-      let aDeltaHi := (10987 * deltaHi) / Qlo + 1
-      let logHiAj := logHiInt (Qhi * 10000)
-      let exPos := 2 * excessCount Q smallDataLit * logHiAj + excessTPos Q Qlo smallDataLit
-      let exNeg := excessNeg Q smallDataLit
-      let log2Aub := sEvHi / 6931
-      sHi1 + sLo ≤ sHi2p ∧ 0 < Qlo ∧ Qhi * 10000 < 2 ^ 32 ∧ log2Aub + 1 < 2 ^ 32 ∧
-      27728 + 2 * logHiInt (log2Aub + 1) + sOdHi + 21 + 2 * n * 10987 + aDeltaHi + exPos ≤
-        n * 27724 + sEvLo + exNeg := by
+private lemma matchPrimes_sound : ∀ (k n : ℕ) (l : List ℕ),
+    matchPrimes k n l = true → l = (List.range' n k).filter isPrime89 := by
+  intro k
   induction k with
   | zero =>
-    intro _ n hn1 hn2 _
-    omega
+    intro n l h
+    simp only [matchPrimes, List.isEmpty_iff] at h
+    simp [h]
   | succ k ih =>
-    dsimp only
-    set m := 500 - (k + 1)
-    intro hchk n hn1 hn2 hn111
+    intro n l h
+    simp only [matchPrimes] at h
+    rw [List.range'_succ, List.filter_cons]
+    split_ifs at h with hpr
+    · simp only [hpr, ↓reduceIte]
+      cases l with
+      | nil => simp at h
+      | cons p ps =>
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+        rw [h.1, ih (n + 1) ps h.2]
+    · simp only [hpr, Bool.false_eq_true, ↓reduceIte]
+      exact ih (n + 1) l h
+
+private lemma matchPrimes_c0 : matchPrimes 1000 0 pChunk0 = true := by
+  decide +kernel
+
+private lemma matchPrimes_c1 : matchPrimes 1000 1000 pChunk1 = true := by
+  decide +kernel
+
+private lemma matchPrimes_c2 : matchPrimes 1000 2000 pChunk2 = true := by
+  decide +kernel
+
+private lemma matchPrimes_c3 : matchPrimes 1000 3000 pChunk3 = true := by
+  decide +kernel
+
+private lemma matchPrimes_c4 : matchPrimes 1000 4000 pChunk4 = true := by
+  decide +kernel
+
+private lemma matchPrimes_c5 : matchPrimes 1000 5000 pChunk5 = true := by
+  decide +kernel
+
+private lemma matchPrimes_c6 : matchPrimes 1000 6000 pChunk6 = true := by
+  decide +kernel
+
+private lemma matchPrimes_c7 : matchPrimes 920 7000 pChunk7 = true := by
+  decide +kernel
+
+private lemma primes1000_eq_filter :
+    primes1000 = (List.range 7920).filter isPrime89 := by
+  have h0 := matchPrimes_sound 1000 0 pChunk0 matchPrimes_c0
+  have h1 := matchPrimes_sound 1000 1000 pChunk1 matchPrimes_c1
+  have h2 := matchPrimes_sound 1000 2000 pChunk2 matchPrimes_c2
+  have h3 := matchPrimes_sound 1000 3000 pChunk3 matchPrimes_c3
+  have h4 := matchPrimes_sound 1000 4000 pChunk4 matchPrimes_c4
+  have h5 := matchPrimes_sound 1000 5000 pChunk5 matchPrimes_c5
+  have h6 := matchPrimes_sound 1000 6000 pChunk6 matchPrimes_c6
+  have h7 := matchPrimes_sound 920 7000 pChunk7 matchPrimes_c7
+  rw [primes1000, h0, h1, h2, h3, h4, h5, h6, h7]
+  simp only [← List.filter_append]
+  have hr : ∀ a b c : ℕ, List.range' a b ++ List.range' (a + b) c = List.range' a (b + c) := by
+    intro a b c; simpa using (List.range'_append (s := a) (n := b) (m := c) (step := 1))
+  have hcat : List.range' 0 1000 ++ List.range' 1000 1000 ++ List.range' 2000 1000 ++
+      List.range' 3000 1000 ++ List.range' 4000 1000 ++ List.range' 5000 1000 ++
+      List.range' 6000 1000 ++ List.range' 7000 920 = List.range 7920 := by
+    rw [hr 0 1000 1000, hr 0 2000 1000, hr 0 3000 1000, hr 0 4000 1000,
+        hr 0 5000 1000, hr 0 6000 1000, hr 0 7000 920, List.range_eq_range']
+  rw [hcat]
+
+private lemma primes1000_len : primes1000.length = 1000 := by
+  decide +kernel
+
+private lemma primes1000_pairwise_lt : primes1000.Pairwise (· < ·) := by
+  rw [primes1000_eq_filter]
+  exact List.Pairwise.filter _ List.pairwise_lt_range
+
+private lemma primes1000_mem_iff (n : ℕ) :
+    n ∈ primes1000 ↔ n < 7920 ∧ Nat.Prime n := by
+  rw [primes1000_eq_filter, List.mem_filter, List.mem_range]
+  constructor
+  · rintro ⟨hlt, hpr⟩
+    exact ⟨hlt, (isPrime89_iff hlt).mp hpr⟩
+  · rintro ⟨hlt, hpr⟩
+    exact ⟨hlt, (isPrime89_iff hlt).mpr hpr⟩
+
+private lemma primes1000_getElem_eq_nthP (j : ℕ) (hj : j < 1000) :
+    Nat.nth Nat.Prime j = primes1000[j]'(by rw [primes1000_len]; exact hj) := by
+  have hj' : j < primes1000.length := by rw [primes1000_len]; exact hj
+  set p := primes1000[j]'hj'
+  have hpmem : p ∈ primes1000 := List.getElem_mem hj'
+  obtain ⟨hp7920, hpprime⟩ := (primes1000_mem_iff p).mp hpmem
+  have hcount : Nat.count Nat.Prime p = j := by
+    rw [Nat.count_eq_card_filter_range]
+    have hfin : (Finset.range p).filter Nat.Prime =
+        (Finset.range j).image (fun i => primes1000.getD i 0) := by
+      ext x
+      simp only [Finset.mem_filter, Finset.mem_range, Finset.mem_image]
+      constructor
+      · rintro ⟨hxp, hxpr⟩
+        have hxmem : x ∈ primes1000 := (primes1000_mem_iff x).mpr ⟨lt_trans hxp hp7920, hxpr⟩
+        obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hxmem
+        have hij : i < j := by
+          by_contra hge
+          push Not at hge
+          rcases eq_or_lt_of_le hge with rfl | hlt
+          · exact lt_irrefl _ hxp
+          · have := List.pairwise_iff_getElem.mp primes1000_pairwise_lt j i hj' hi hlt
+            omega
+        exact ⟨i, hij, by simp [List.getD_eq_getElem?_getD, hi]⟩
+      · rintro ⟨i, hij, rfl⟩
+        have hi : i < primes1000.length := lt_trans hij hj'
+        have hget : primes1000.getD i 0 = primes1000[i]'hi := by
+          simp [List.getD_eq_getElem?_getD, hi]
+        rw [hget]
+        refine ⟨List.pairwise_iff_getElem.mp primes1000_pairwise_lt i j hi hj' hij, ?_⟩
+        exact ((primes1000_mem_iff _).mp (List.getElem_mem hi)).2
+    rw [hfin, Finset.card_image_of_injOn]
+    · simp
+    · intro a ha b hb hab
+      simp only [Finset.mem_coe, Finset.mem_range] at ha hb
+      have ha' : a < primes1000.length := lt_trans ha hj'
+      have hb' : b < primes1000.length := lt_trans hb hj'
+      simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem ha',
+        List.getElem?_eq_getElem hb', Option.getD_some] at hab
+      by_contra hne
+      rcases lt_or_gt_of_ne hne with hlt | hgt
+      · have := List.pairwise_iff_getElem.mp primes1000_pairwise_lt a b ha' hb' hlt; omega
+      · have := List.pairwise_iff_getElem.mp primes1000_pairwise_lt b a hb' ha' hgt; omega
+  rw [← hcount]
+  exact Nat.nth_count hpprime
+
+-- Part 2: Ramanujan multiplicative divisor bound tau(k^2)^12 <= 13733708 * 2^470 * k^2
+
+private def smallPrimes : List ℕ := primes1000.take 129
+
+private def eMax (p : ℕ) : ℕ :=
+  if p = 2 then 8
+  else if p = 3 then 5
+  else if p = 5 || p = 7 then 3
+  else if p = 11 || p = 13 || p = 17 || p = 19 then 2
+  else 1
+
+private def numP (p : ℕ) : ℕ := (2 * eMax p + 1) ^ 12
+private def denP (p : ℕ) : ℕ := p ^ (2 * eMax p)
+
+private lemma smallPrimes_local_check :
+    smallPrimes.all (fun p =>
+      (List.range (eMax p)).all (fun e =>
+        decide ((2 * e + 1) ^ 12 * denP p ≤ numP p * p ^ (2 * e))) &&
+      decide ((2 * eMax p + 3) ^ 12 ≤ (2 * eMax p + 1) ^ 12 * p ^ 2)) = true := by
+  decide +kernel
+
+private lemma local_prime_bound (p : ℕ) (hp : p ∈ smallPrimes) (e : ℕ) :
+    (2 * e + 1) ^ 12 * denP p ≤ numP p * p ^ (2 * e) := by
+  have h := (List.all_eq_true.mp smallPrimes_local_check) p hp
+  simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
+  rcases h with ⟨hsmall, hstep⟩
+  by_cases hlt : e < eMax p
+  · exact hsmall e (List.mem_range.mpr hlt)
+  · obtain ⟨t, rfl⟩ := Nat.exists_eq_add_of_le (Nat.le_of_not_lt hlt)
+    clear hlt
+    induction t with
+    | zero =>
+      simp only [Nat.add_zero, numP, denP]
+      exact le_refl _
+    | succ t ih =>
+      set e0 := eMax p
+      set x := e0 + t
+      have hrat : (2 * x + 3) * (2 * e0 + 1) ≤ (2 * x + 1) * (2 * e0 + 3) := by
+        have : e0 ≤ x := Nat.le_add_right e0 t
+        nlinarith
+      have hpow12 : (2 * x + 3) ^ 12 * (2 * e0 + 1) ^ 12 ≤
+          (2 * x + 1) ^ 12 * (2 * e0 + 3) ^ 12 := by
+        rw [← mul_pow, ← mul_pow]
+        exact Nat.pow_le_pow_left hrat 12
+      have hmul : (2 * x + 3) ^ 12 * (2 * e0 + 1) ^ 12 ≤
+          (2 * x + 1) ^ 12 * p ^ 2 * (2 * e0 + 1) ^ 12 := by
+        calc (2 * x + 3) ^ 12 * (2 * e0 + 1) ^ 12
+          _ ≤ (2 * x + 1) ^ 12 * (2 * e0 + 3) ^ 12 := hpow12
+          _ ≤ (2 * x + 1) ^ 12 * ((2 * e0 + 1) ^ 12 * p ^ 2) := Nat.mul_le_mul_left _ hstep
+          _ = (2 * x + 1) ^ 12 * p ^ 2 * (2 * e0 + 1) ^ 12 := by
+            rw [mul_comm ((2 * e0 + 1) ^ 12) (p ^ 2), ← mul_assoc]
+      have hpos : 0 < (2 * e0 + 1) ^ 12 := pow_pos (by omega) 12
+      have hinc : (2 * x + 3) ^ 12 ≤ (2 * x + 1) ^ 12 * p ^ 2 :=
+        Nat.le_of_mul_le_mul_right hmul hpos
+      have h1 : 2 * (e0 + (t + 1)) + 1 = 2 * x + 3 := by omega
+      have h2 : 2 * (e0 + (t + 1)) = 2 * x + 2 := by omega
+      rw [h1, h2, pow_add]
+      calc (2 * x + 3) ^ 12 * denP p
+        _ ≤ (2 * x + 1) ^ 12 * p ^ 2 * denP p := Nat.mul_le_mul_right _ hinc
+        _ = ((2 * x + 1) ^ 12 * denP p) * p ^ 2 := mul_right_comm _ _ _
+        _ ≤ (numP p * p ^ (2 * x)) * p ^ 2 := Nat.mul_le_mul_right _ ih
+        _ = numP p * (p ^ (2 * x) * p ^ 2) := mul_assoc _ _ _
+
+private lemma two_mul_add_one_le_three_pow (e : ℕ) : 2 * e + 1 ≤ 3 ^ e := by
+  induction e with
+  | zero => simp
+  | succ e ih =>
+    rw [pow_succ]
+    omega
+
+private lemma large_prime_bound (p : ℕ) (hp : 729 ≤ p) (e : ℕ) :
+    (2 * e + 1) ^ 12 ≤ p ^ (2 * e) := by
+  calc (2 * e + 1) ^ 12
+    _ ≤ (3 ^ e) ^ 12 := Nat.pow_le_pow_left (two_mul_add_one_le_three_pow e) 12
+    _ = 729 ^ (2 * e) := by
+      rw [← pow_mul, show 729 = 3 ^ 6 by decide, ← pow_mul]
+      congr 1; ring
+    _ ≤ p ^ (2 * e) := Nat.pow_le_pow_left hp (2 * e)
+
+private lemma primes1000_getD_129 : primes1000.getD 129 0 = 733 := by
+  decide +kernel
+
+private lemma prime_ge_729_of_not_mem_smallPrimes (p : ℕ) (hp : p.Prime)
+    (hnot : p ∉ smallPrimes) : 729 ≤ p := by
+  by_contra hlt
+  push Not at hlt
+  have hmem : p ∈ primes1000 := (primes1000_mem_iff p).mpr ⟨by omega, hp⟩
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
+  by_cases hi129 : i < 129
+  · apply hnot
+    have : primes1000[i]'hi ∈ primes1000.take 129 := by
+      rw [List.mem_iff_getElem]
+      refine ⟨i, by simp [primes1000_len]; omega, ?_⟩
+      simp
+    exact this
+  · have h129 : 129 < primes1000.length := by rw [primes1000_len]; omega
+    have h733 : primes1000[129]'h129 = 733 := by
+      have hg := primes1000_getD_129
+      simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h129, Option.getD_some] at hg
+      exact hg
+    have hge : primes1000[129]'h129 ≤ primes1000[i]'hi := by
+      rcases eq_or_lt_of_le (Nat.le_of_not_lt hi129) with rfl | hlti
+      · exact le_refl _
+      · exact le_of_lt (List.pairwise_iff_getElem.mp primes1000_pairwise_lt 129 i h129 hi hlti)
+    omega
+
+private def shiftAmt (bits v : ℕ) : ℕ :=
+  let b := Nat.log2 v + 1
+  if b > bits then b - bits else 0
+
+private def checkM12 : List ℕ → ℕ → ℕ → Bool
+  | [], r_hi, r_sh => decide (r_hi = 13733708) && decide (r_sh = 470)
+  | p :: ps, r_hi, r_sh =>
+    let q := (r_hi * numP p + denP p - 1) / denP p
+    let s := shiftAmt 24 q
+    let r_hi' := (q + 2 ^ s - 1) / 2 ^ s
+    checkM12 ps r_hi' (r_sh + s)
+
+private lemma ceil_div_mul_ge (a b : ℕ) (hb : 0 < b) : a ≤ ((a + b - 1) / b) * b := by
+  have h1 := Nat.div_add_mod (a + b - 1) b
+  have h2 : (a + b - 1) % b < b := Nat.mod_lt _ hb
+  rw [mul_comm]
+  omega
+
+private lemma denP_pos (p : ℕ) (hp : 0 < p) : 0 < denP p := by
+  unfold denP
+  exact pow_pos hp _
+
+private lemma smallPrimes_pos : ∀ p ∈ smallPrimes, 0 < p := by
+  decide +kernel
+
+private def M12_const : ℕ := 13733708 * 2 ^ 470
+
+private lemma checkM12_sound : ∀ (ps : List ℕ) (r_hi r_sh : ℕ),
+    (∀ p ∈ ps, 0 < p) →
+    checkM12 ps r_hi r_sh = true →
+    r_hi * 2 ^ r_sh * (ps.map numP).prod ≤ M12_const * (ps.map denP).prod := by
+  intro ps
+  induction ps with
+  | nil =>
+    intro r_hi r_sh _ h
+    simp only [checkM12, Bool.and_eq_true, decide_eq_true_eq] at h
+    simp [M12_const, h.1, h.2]
+  | cons p ps ih =>
+    intro r_hi r_sh hpos h
+    simp only [checkM12] at h
+    set q := (r_hi * numP p + denP p - 1) / denP p
+    set s := shiftAmt 24 q
+    set r_hi' := (q + 2 ^ s - 1) / 2 ^ s
+    have hden_pos : 0 < denP p := denP_pos p (hpos p List.mem_cons_self)
+    have hstep1 : r_hi * numP p ≤ q * denP p := ceil_div_mul_ge _ _ hden_pos
+    have hstep2 : q ≤ r_hi' * 2 ^ s := ceil_div_mul_ge q (2 ^ s) (pow_pos (by decide) s)
+    have hrec := ih r_hi' (r_sh + s) (fun x hx => hpos x (List.mem_cons_of_mem _ hx)) h
+    simp only [List.map_cons, List.prod_cons]
+    calc r_hi * 2 ^ r_sh * (numP p * (ps.map numP).prod)
+      _ = (r_hi * numP p) * 2 ^ r_sh * (ps.map numP).prod := by ring
+      _ ≤ (q * denP p) * 2 ^ r_sh * (ps.map numP).prod := by gcongr
+      _ ≤ ((r_hi' * 2 ^ s) * denP p) * 2 ^ r_sh * (ps.map numP).prod := by gcongr
+      _ = (r_hi' * 2 ^ (r_sh + s) * (ps.map numP).prod) * denP p := by rw [pow_add]; ring
+      _ ≤ (M12_const * (ps.map denP).prod) * denP p := Nat.mul_le_mul_right _ hrec
+      _ = M12_const * (denP p * (ps.map denP).prod) := by ring
+
+private lemma checkM12_true : checkM12 smallPrimes 1 0 = true := by
+  decide +kernel
+
+private lemma smallPrimes_nodup : smallPrimes.Nodup :=
+  (primes1000_pairwise_lt.take).imp (fun h => ne_of_lt h)
+
+private lemma list_prod_toFinset_map {l : List ℕ} (h : l.Nodup) (f : ℕ → ℕ) :
+    ∏ p ∈ l.toFinset, f p = (l.map f).prod := by
+  induction l with
+  | nil => simp
+  | cons a t ih =>
+    rw [List.nodup_cons] at h
+    rw [List.toFinset_cons, Finset.prod_insert (by simpa using h.1), List.map_cons, List.prod_cons, ih h.2]
+
+private lemma M12_finset_bound :
+    ∏ p ∈ smallPrimes.toFinset, numP p ≤
+      M12_const * ∏ p ∈ smallPrimes.toFinset, denP p := by
+  have h := checkM12_sound smallPrimes 1 0 smallPrimes_pos checkM12_true
+  simp only [pow_zero, mul_one, one_mul] at h
+  rw [list_prod_toFinset_map smallPrimes_nodup numP, list_prod_toFinset_map smallPrimes_nodup denP]
+  exact h
+
+private lemma tau_sq_bound_aux (S : Finset ℕ) (k : ℕ) (hk : 0 < k)
+    (hS_loc : ∀ p ∈ S, ∀ e : ℕ, (2 * e + 1) ^ 12 * denP p ≤ numP p * p ^ (2 * e))
+    (hS_out : ∀ p : ℕ, p.Prime → p ∉ S → ∀ e : ℕ, (2 * e + 1) ^ 12 ≤ p ^ (2 * e))
+    (hS_pos : ∀ p ∈ S, 0 < denP p)
+    (hS_M : ∏ p ∈ S, numP p ≤ M12_const * ∏ p ∈ S, denP p) :
+    ((k * k).divisors.card) ^ 12 ≤ M12_const * (k * k) := by
+  have hk0 : k ≠ 0 := Nat.ne_of_gt hk
+  have hkk0 : k * k ≠ 0 := mul_ne_zero hk0 hk0
+  have hcard : (k * k).divisors.card = ∏ p ∈ k.primeFactors, (2 * k.factorization p + 1) := by
+    rw [Nat.card_divisors hkk0]
+    have hsupp : (k * k).primeFactors = k.primeFactors := by
+      rw [Nat.primeFactors_mul hk0 hk0, Finset.union_idempotent]
+    rw [hsupp]
+    refine Finset.prod_congr rfl fun p _ => ?_
+    rw [Nat.factorization_mul hk0 hk0, Finsupp.add_apply, two_mul]
+  have hkk_eq : k * k = ∏ p ∈ k.primeFactors, p ^ (2 * k.factorization p) := by
+    have h1 := Nat.prod_factorization_pow_eq_self hk0
+    rw [Finsupp.prod, Nat.support_factorization] at h1
+    conv_lhs => rw [← h1]
+    rw [← Finset.prod_mul_distrib]
+    refine Finset.prod_congr rfl fun p _ => ?_
+    rw [two_mul, pow_add]
+  set T : Finset ℕ := k.primeFactors \ S
+  have hdisj : Disjoint S T := Finset.disjoint_sdiff
+  have hsub : k.primeFactors ⊆ S ∪ T := by
+    intro p hp
+    by_cases hps : p ∈ S
+    · exact Finset.mem_union_left _ hps
+    · exact Finset.mem_union_right _ (Finset.mem_sdiff.mpr ⟨hp, hps⟩)
+  have htau_le : ((k * k).divisors.card) ^ 12 =
+      (∏ p ∈ S, (2 * k.factorization p + 1) ^ 12) *
+      (∏ p ∈ T, (2 * k.factorization p + 1) ^ 12) := by
+    rw [hcard, ← Finset.prod_pow, ← Finset.prod_union hdisj]
+    refine Finset.prod_subset hsub fun p _ hpnot => ?_
+    have h0 : k.factorization p = 0 := by
+      rw [← Nat.support_factorization] at hpnot
+      exact Finsupp.notMem_support_iff.mp hpnot
+    simp [h0]
+  have hkk_split : k * k =
+      (∏ p ∈ S, p ^ (2 * k.factorization p)) *
+      (∏ p ∈ T, p ^ (2 * k.factorization p)) := by
+    rw [hkk_eq, ← Finset.prod_union hdisj]
+    refine Finset.prod_subset hsub fun p _ hpnot => ?_
+    have h0 : k.factorization p = 0 := by
+      rw [← Nat.support_factorization] at hpnot
+      exact Finsupp.notMem_support_iff.mp hpnot
+    simp [h0]
+  have hS_bound : (∏ p ∈ S, (2 * k.factorization p + 1) ^ 12) * (∏ p ∈ S, denP p) ≤
+      (∏ p ∈ S, numP p) * (∏ p ∈ S, p ^ (2 * k.factorization p)) := by
+    rw [← Finset.prod_mul_distrib, ← Finset.prod_mul_distrib]
+    exact Finset.prod_le_prod' fun p hp => hS_loc p hp (k.factorization p)
+  have hT_bound : (∏ p ∈ T, (2 * k.factorization p + 1) ^ 12) ≤
+      (∏ p ∈ T, p ^ (2 * k.factorization p)) := by
+    refine Finset.prod_le_prod' fun p hp => ?_
+    rw [Finset.mem_sdiff] at hp
+    exact hS_out p (Nat.prime_of_mem_primeFactors hp.1) hp.2 (k.factorization p)
+  have hden_pos : 0 < ∏ p ∈ S, denP p := Finset.prod_pos hS_pos
+  have hcomb : ((k * k).divisors.card) ^ 12 * (∏ p ∈ S, denP p) ≤
+      (M12_const * (k * k)) * (∏ p ∈ S, denP p) := by
+    rw [htau_le, hkk_split]
+    calc ((∏ p ∈ S, (2 * k.factorization p + 1) ^ 12) * (∏ p ∈ T, (2 * k.factorization p + 1) ^ 12)) *
+          (∏ p ∈ S, denP p)
+      _ = ((∏ p ∈ S, (2 * k.factorization p + 1) ^ 12) * (∏ p ∈ S, denP p)) *
+          (∏ p ∈ T, (2 * k.factorization p + 1) ^ 12) := by ring
+      _ ≤ ((∏ p ∈ S, numP p) * (∏ p ∈ S, p ^ (2 * k.factorization p))) *
+          (∏ p ∈ T, p ^ (2 * k.factorization p)) := Nat.mul_le_mul hS_bound hT_bound
+      _ = (∏ p ∈ S, numP p) *
+          ((∏ p ∈ S, p ^ (2 * k.factorization p)) * (∏ p ∈ T, p ^ (2 * k.factorization p))) := by ring
+      _ ≤ (M12_const * (∏ p ∈ S, denP p)) *
+          ((∏ p ∈ S, p ^ (2 * k.factorization p)) * (∏ p ∈ T, p ^ (2 * k.factorization p))) :=
+        Nat.mul_le_mul_right _ hS_M
+      _ = (M12_const *
+          ((∏ p ∈ S, p ^ (2 * k.factorization p)) * (∏ p ∈ T, p ^ (2 * k.factorization p)))) *
+          (∏ p ∈ S, denP p) := by ring
+  exact Nat.le_of_mul_le_mul_right hcomb hden_pos
+
+private lemma tau_sq_bound (k : ℕ) (hk : 0 < k) :
+    ((k * k).divisors.card) ^ 12 ≤ M12_const * (k * k) :=
+  tau_sq_bound_aux smallPrimes.toFinset k hk
+    (fun p hp e => local_prime_bound p (List.mem_toFinset.mp hp) e)
+    (fun p hpr hnot e => large_prime_bound p
+      (prime_ge_729_of_not_mem_smallPrimes p hpr (fun hm => hnot (List.mem_toFinset.mpr hm))) e)
+    (fun p hp => denP_pos p (smallPrimes_pos p (List.mem_toFinset.mp hp)))
+    M12_finset_bound
+
+-- Part 3: Dyadic running bounds for A_m, C_m, P_{2m+2} for 0 <= m < 500
+
+private def normLo (val sh : ℕ) : ℕ × ℕ :=
+  let s := shiftAmt 20 val
+  (val / 2 ^ s, sh + s)
+
+private def normHi (val sh : ℕ) : ℕ × ℕ :=
+  let s := shiftAmt 20 val
+  ((val + 2 ^ s - 1) / 2 ^ s, sh + s)
+
+private lemma normLo_le (val sh : ℕ) :
+    (normLo val sh).1 * 2 ^ (normLo val sh).2 ≤ val * 2 ^ sh := by
+  simp only [normLo]
+  set s := shiftAmt 20 val
+  rw [pow_add, mul_comm (2 ^ sh) (2 ^ s), ← mul_assoc]
+  exact Nat.mul_le_mul_right _ (Nat.div_mul_le_self val (2 ^ s))
+
+private lemma normHi_ge (val sh : ℕ) :
+    val * 2 ^ sh ≤ (normHi val sh).1 * 2 ^ (normHi val sh).2 := by
+  simp only [normHi]
+  set s := shiftAmt 20 val
+  rw [pow_add, mul_comm (2 ^ sh) (2 ^ s), ← mul_assoc]
+  exact Nat.mul_le_mul_right _ (ceil_div_mul_ge val (2 ^ s) (pow_pos (by decide) s))
+
+private def checkStep (m a_lo a_sh a_hi a_hsh c_hi c_sh p_hi p_sh : ℕ) : Bool :=
+  let ok222 := if m = 110 then decide (p_sh ≤ 1944) && decide (p_hi < 2 ^ (1944 - p_sh)) else true
+  let okM :=
+    if 111 ≤ m then
+      let logA_ub := 20 + a_hsh
+      let lhs_m := (16 * (logA_ub + 1) ^ 2 * c_hi * 1001 ^ 2) ^ 6 * 13733708 * p_hi
+      let lhs_e := 6 * c_sh + 470 + p_sh
+      let rhs_m := (a_lo * 1000 ^ 2) ^ 6
+      let rhs_e := 6 * (a_sh + 4 * m)
+      decide (a_hi ≤ 2 ^ 20) &&
+      (if lhs_e ≤ rhs_e then
+        decide (lhs_m ≤ rhs_m * 2 ^ (rhs_e - lhs_e))
+      else
+        decide (lhs_m * 2 ^ (lhs_e - rhs_e) ≤ rhs_m))
+    else true
+  ok222 && okM
+
+private def checkLoop : ℕ → List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool
+  | _, [], _, _, _, _, _, _, _, _ => true
+  | m, pe :: po :: rest, a_lo, a_sh, a_hi, a_hsh, c_hi, c_sh, p_hi, p_sh =>
+    if !checkStep m a_lo a_sh a_hi a_hsh c_hi c_sh p_hi p_sh then false
+    else
+      match rest with
+      | [] => true
+      | pe2 :: po2 :: _ =>
+        let (a_lo', a_sh') := normLo (a_lo * pe) a_sh
+        let (a_hi', a_hsh') := normHi (a_hi * pe) a_hsh
+        let (c_hi', c_sh') := normHi (c_hi * po) c_sh
+        let (p_hi', p_sh') := normHi (p_hi * (pe2 * po2)) p_sh
+        checkLoop (m + 1) rest a_lo' a_sh' a_hi' a_hsh' c_hi' c_sh' p_hi' p_sh'
+      | _ => false
+  | _, _, _, _, _, _, _, _, _, _ => false
+
+private lemma checkLoop_true :
+    checkLoop 0 primes1000 1 0 1 0 1 0 6 0 = true := by
+  decide +kernel
+
+private lemma checkStep_p222 {a_lo a_sh a_hi a_hsh c_hi c_sh p_hi p_sh : ℕ}
+    (h : checkStep 110 a_lo a_sh a_hi a_hsh c_hi c_sh p_hi p_sh = true) :
+    p_hi * 2 ^ p_sh < 2 ^ 1944 := by
+  simp only [checkStep, ↓reduceIte, Bool.and_eq_true, decide_eq_true_eq] at h
+  rcases h.1 with ⟨hle, hlt⟩
+  calc p_hi * 2 ^ p_sh
+    _ < 2 ^ (1944 - p_sh) * 2 ^ p_sh := Nat.mul_lt_mul_of_pos_right hlt (pow_pos (by decide) p_sh)
+    _ = 2 ^ 1944 := by rw [← pow_add, Nat.sub_add_cancel hle]
+
+private lemma checkStep_m {m a_lo a_sh a_hi a_hsh c_hi c_sh p_hi p_sh : ℕ}
+    (hm : 111 ≤ m)
+    (h : checkStep m a_lo a_sh a_hi a_hsh c_hi c_sh p_hi p_sh = true) :
+    a_hi ≤ 2 ^ 20 ∧
+    (16 * (20 + a_hsh + 1) ^ 2 * c_hi * 1001 ^ 2) ^ 6 * 13733708 * p_hi *
+      2 ^ (6 * c_sh + 470 + p_sh) ≤
+    (a_lo * 1000 ^ 2) ^ 6 * 2 ^ (6 * (a_sh + 4 * m)) := by
+  simp only [checkStep, hm, ↓reduceIte, Bool.and_eq_true, decide_eq_true_eq] at h
+  refine ⟨h.2.1, ?_⟩
+  have hcmp := h.2.2
+  split_ifs at hcmp with hle
+  · simp only [decide_eq_true_eq] at hcmp
+    calc _ ≤ (a_lo * 1000 ^ 2) ^ 6 * 2 ^ (6 * (a_sh + 4 * m) - (6 * c_sh + 470 + p_sh)) *
+            2 ^ (6 * c_sh + 470 + p_sh) := Nat.mul_le_mul_right _ hcmp
+      _ = (a_lo * 1000 ^ 2) ^ 6 * 2 ^ (6 * (a_sh + 4 * m)) := by
+        rw [mul_assoc, ← pow_add, Nat.sub_add_cancel hle]
+  · simp only [decide_eq_true_eq] at hcmp
+    have hge : 6 * (a_sh + 4 * m) ≤ 6 * c_sh + 470 + p_sh := Nat.le_of_not_ge hle
+    have hpow : 2 ^ (6 * c_sh + 470 + p_sh) =
+        2 ^ ((6 * c_sh + 470 + p_sh) - 6 * (a_sh + 4 * m)) * 2 ^ (6 * (a_sh + 4 * m)) := by
+      rw [← pow_add, Nat.sub_add_cancel hge]
+    calc _ = (16 * (20 + a_hsh + 1) ^ 2 * c_hi * 1001 ^ 2) ^ 6 * 13733708 * p_hi *
+            2 ^ ((6 * c_sh + 470 + p_sh) - 6 * (a_sh + 4 * m)) * 2 ^ (6 * (a_sh + 4 * m)) := by
+          rw [hpow]; ring
+      _ ≤ (a_lo * 1000 ^ 2) ^ 6 * 2 ^ (6 * (a_sh + 4 * m)) := Nat.mul_le_mul_right _ hcmp
+
+private noncomputable def A_seq (m : ℕ) : ℕ := ∏ i ∈ Finset.range m, Nat.nth Nat.Prime (2 * i)
+private noncomputable def C_seq (m : ℕ) : ℕ := ∏ i ∈ Finset.range m, Nat.nth Nat.Prime (2 * i + 1)
+private noncomputable def P_seq (n : ℕ) : ℕ := ∏ j ∈ Finset.range n, Nat.nth Nat.Prime j
+
+private lemma checkLoop_sound :
+    ∀ (r : ℕ) (m : ℕ) (l : List ℕ) (a_lo a_sh a_hi a_hsh c_hi c_sh p_hi p_sh : ℕ),
+      l = primes1000.drop (2 * m) →
+      m + r = 500 →
+      0 < r →
+      a_lo * 2 ^ a_sh ≤ A_seq m →
+      A_seq m ≤ a_hi * 2 ^ a_hsh →
+      C_seq m ≤ c_hi * 2 ^ c_sh →
+      P_seq (2 * m + 2) ≤ p_hi * 2 ^ p_sh →
+      checkLoop m l a_lo a_sh a_hi a_hsh c_hi c_sh p_hi p_sh = true →
+      (m ≤ 110 → P_seq 222 < 2 ^ 1944) ∧
+      (∀ t : ℕ, m ≤ t → t < 500 → 111 ≤ t →
+        ∃ a_lo' a_sh' a_hi' a_hsh' c_hi' c_sh' p_hi' p_sh' : ℕ,
+          a_lo' * 2 ^ a_sh' ≤ A_seq t ∧
+          A_seq t ≤ a_hi' * 2 ^ a_hsh' ∧
+          C_seq t ≤ c_hi' * 2 ^ c_sh' ∧
+          P_seq (2 * t + 2) ≤ p_hi' * 2 ^ p_sh' ∧
+          checkStep t a_lo' a_sh' a_hi' a_hsh' c_hi' c_sh' p_hi' p_sh' = true) := by
+  intro r
+  induction r with
+  | zero => intro _ _ _ _ _ _ _ _ _ _ _ _ hr; omega
+  | succ r ih =>
+    intro m l a_lo a_sh a_hi a_hsh c_hi c_sh p_hi p_sh hl hmr _ halo hahi hchi hphi hloop
     have hm500 : m < 500 := by omega
-    have hm1 : m + 1 = 500 - k := by omega
-    have hdrop1 : (pTriples.take 500).drop m =
-        pTriples[m]'(by rw [pTriples_len]; omega) :: (pTriples.take 500).drop (m + 1) := by
-      have hlen : m < (pTriples.take 500).length := by simp [pTriples_len]; omega
-      rw [List.drop_eq_getElem_cons hlen]
-      simp [List.getElem_take]
-    have hdrop2 : pTriples.drop (2 * m) =
-        pTriples[2 * m]'(by rw [pTriples_len]; omega) ::
-        pTriples[2 * m + 1]'(by rw [pTriples_len]; omega) ::
-        pTriples.drop (2 * (m + 1)) := by
-      rw [List.drop_eq_getElem_cons (by rw [pTriples_len]; omega)]
-      rw [List.drop_eq_getElem_cons (by rw [pTriples_len]; omega)]
-      rw [show 2 * m + 1 + 1 = 2 * (m + 1) by omega]
-    rw [hdrop1, hdrop2, pTriples_get m (by omega), pTriples_get (2 * m) (by omega),
-      pTriples_get (2 * m + 1) (by omega)] at hchk
-    simp only [checkSteps, Bool.and_eq_true] at hchk
-    obtain ⟨hok, hnext⟩ := hchk
-    have hsHi2p_eq : (∑ j ∈ Finset.range (2 * m), logHiInt (nthP j)) +
-        logHiInt (nthP (2 * m)) + logHiInt (nthP (2 * m + 1)) =
-        ∑ j ∈ Finset.range (2 * m + 2), logHiInt (nthP j) := by
-      rw [Finset.sum_range_succ, Finset.sum_range_succ]
-    by_cases hnm : n = m
-    · subst hnm
-      rw [if_pos hn111] at hok
-      simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
-      rw [hsHi2p_eq] at hok
-      exact ⟨hok.1.1.1.1, hok.1.1.1.2, hok.1.1.2, hok.1.2, hok.2⟩
-    · have hih := ih (by omega)
-      have hsLo' : (∑ j ∈ Finset.range m, logLoInt (nthP j)) + logLoInt (nthP m) =
-          ∑ j ∈ Finset.range (m + 1), logLoInt (nthP j) := by rw [Finset.sum_range_succ]
-      have hsHi1' : (∑ j ∈ Finset.range m, logHiInt (nthP j)) + logHiInt (nthP m) =
-          ∑ j ∈ Finset.range (m + 1), logHiInt (nthP j) := by rw [Finset.sum_range_succ]
-      have hsEvLo' : (∑ i ∈ Finset.range m, logLoInt (nthP (2 * i))) + logLoInt (nthP (2 * m)) =
-          ∑ i ∈ Finset.range (m + 1), logLoInt (nthP (2 * i)) := by rw [Finset.sum_range_succ]
-      have hsEvHi' : (∑ i ∈ Finset.range m, logHiInt (nthP (2 * i))) + logHiInt (nthP (2 * m)) =
-          ∑ i ∈ Finset.range (m + 1), logHiInt (nthP (2 * i)) := by rw [Finset.sum_range_succ]
-      have hsOdHi' : (∑ i ∈ Finset.range m, logHiInt (nthP (2 * i + 1))) + logHiInt (nthP (2 * m + 1)) =
-          ∑ i ∈ Finset.range (m + 1), logHiInt (nthP (2 * i + 1)) := by rw [Finset.sum_range_succ]
-      rw [hsLo', hsHi1', hsHi2p_eq, show 2 * m + 2 = 2 * (m + 1) by omega,
-        hsEvLo', hsEvHi', hsOdHi', hm1] at hnext
-      exact hih hnext n (by omega) hn2 hn111
+    have h2m : 2 * m < primes1000.length := by rw [primes1000_len]; omega
+    have h2m1 : 2 * m + 1 < primes1000.length := by rw [primes1000_len]; omega
+    have hdrop : l = primes1000[2 * m]'h2m :: primes1000[2 * m + 1]'h2m1 ::
+        primes1000.drop (2 * m + 2) := by
+      rw [hl, List.drop_eq_getElem_cons h2m, List.drop_eq_getElem_cons h2m1]
+    rw [hdrop] at hloop
+    simp only [checkLoop] at hloop
+    have hstep : checkStep m a_lo a_sh a_hi a_hsh c_hi c_sh p_hi p_sh = true := by
+      by_contra hf
+      simp [hf] at hloop
+    simp only [hstep, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hloop
+    by_cases hr0 : r = 0
+    · subst hr0
+      have hm499 : m = 499 := by omega
+      subst hm499
+      refine ⟨fun h => by omega, fun t ht1 ht2 ht111 => ?_⟩
+      have htm : t = 499 := by omega
+      subst htm
+      exact ⟨a_lo, a_sh, a_hi, a_hsh, c_hi, c_sh, p_hi, p_sh, halo, hahi, hchi, hphi, hstep⟩
+    · have hrpos : 0 < r := Nat.pos_of_ne_zero hr0
+      have h2m2 : 2 * m + 2 < primes1000.length := by rw [primes1000_len]; omega
+      have h2m3 : 2 * m + 3 < primes1000.length := by rw [primes1000_len]; omega
+      have hdrop2 : primes1000.drop (2 * m + 2) =
+          primes1000[2 * m + 2]'h2m2 :: primes1000[2 * m + 3]'h2m3 ::
+          primes1000.drop (2 * m + 4) := by
+        rw [List.drop_eq_getElem_cons h2m2, List.drop_eq_getElem_cons h2m3]
+      rw [hdrop2] at hloop
+      dsimp only at hloop
+      set pe := primes1000[2 * m]'h2m
+      set po := primes1000[2 * m + 1]'h2m1
+      set pe2 := primes1000[2 * m + 2]'h2m2
+      set po2 := primes1000[2 * m + 3]'h2m3
+      have hpe : Nat.nth Nat.Prime (2 * m) = pe := primes1000_getElem_eq_nthP (2 * m) (by omega)
+      have hpo : Nat.nth Nat.Prime (2 * m + 1) = po := primes1000_getElem_eq_nthP (2 * m + 1) (by omega)
+      have hpe2 : Nat.nth Nat.Prime (2 * m + 2) = pe2 := primes1000_getElem_eq_nthP (2 * m + 2) (by omega)
+      have hpo2 : Nat.nth Nat.Prime (2 * m + 3) = po2 := primes1000_getElem_eq_nthP (2 * m + 3) (by omega)
+      have hA_succ : A_seq (m + 1) = A_seq m * pe := by
+        simp only [A_seq, Finset.prod_range_succ, hpe]
+      have hC_succ : C_seq (m + 1) = C_seq m * po := by
+        simp only [C_seq, Finset.prod_range_succ, hpo]
+      have hP_succ : P_seq (2 * (m + 1) + 2) = P_seq (2 * m + 2) * (pe2 * po2) := by
+        have h1 : 2 * (m + 1) + 2 = (2 * m + 2) + 1 + 1 := by omega
+        rw [h1]
+        simp only [P_seq, Finset.prod_range_succ, hpe2, hpo2]
+        ring
+      have halo' : (normLo (a_lo * pe) a_sh).1 * 2 ^ (normLo (a_lo * pe) a_sh).2 ≤ A_seq (m + 1) := by
+        calc _ ≤ (a_lo * pe) * 2 ^ a_sh := normLo_le _ _
+          _ = (a_lo * 2 ^ a_sh) * pe := by ring
+          _ ≤ A_seq m * pe := Nat.mul_le_mul_right pe halo
+          _ = A_seq (m + 1) := hA_succ.symm
+      have hahi' : A_seq (m + 1) ≤ (normHi (a_hi * pe) a_hsh).1 * 2 ^ (normHi (a_hi * pe) a_hsh).2 := by
+        calc A_seq (m + 1) = A_seq m * pe := hA_succ
+          _ ≤ (a_hi * 2 ^ a_hsh) * pe := Nat.mul_le_mul_right pe hahi
+          _ = (a_hi * pe) * 2 ^ a_hsh := by ring
+          _ ≤ _ := normHi_ge _ _
+      have hchi' : C_seq (m + 1) ≤ (normHi (c_hi * po) c_sh).1 * 2 ^ (normHi (c_hi * po) c_sh).2 := by
+        calc C_seq (m + 1) = C_seq m * po := hC_succ
+          _ ≤ (c_hi * 2 ^ c_sh) * po := Nat.mul_le_mul_right po hchi
+          _ = (c_hi * po) * 2 ^ c_sh := by ring
+          _ ≤ _ := normHi_ge _ _
+      have hphi' : P_seq (2 * (m + 1) + 2) ≤
+          (normHi (p_hi * (pe2 * po2)) p_sh).1 * 2 ^ (normHi (p_hi * (pe2 * po2)) p_sh).2 := by
+        calc P_seq (2 * (m + 1) + 2) = P_seq (2 * m + 2) * (pe2 * po2) := hP_succ
+          _ ≤ (p_hi * 2 ^ p_sh) * (pe2 * po2) := Nat.mul_le_mul_right _ hphi
+          _ = (p_hi * (pe2 * po2)) * 2 ^ p_sh := by ring
+          _ ≤ _ := normHi_ge _ _
+      have hrec := ih (m + 1) (primes1000.drop (2 * (m + 1)))
+        (normLo (a_lo * pe) a_sh).1 (normLo (a_lo * pe) a_sh).2
+        (normHi (a_hi * pe) a_hsh).1 (normHi (a_hi * pe) a_hsh).2
+        (normHi (c_hi * po) c_sh).1 (normHi (c_hi * po) c_sh).2
+        (normHi (p_hi * (pe2 * po2)) p_sh).1 (normHi (p_hi * (pe2 * po2)) p_sh).2
+        rfl (by omega) hrpos halo' hahi' hchi' hphi'
+        (by
+          have h2eq : 2 * (m + 1) = 2 * m + 2 := by omega
+          rw [h2eq, hdrop2]
+          exact hloop)
+      refine ⟨fun hm110 => ?_, fun t ht1 ht2 ht111 => ?_⟩
+      · rcases eq_or_lt_of_le hm110 with rfl | hlt
+        · exact lt_of_le_of_lt hphi (checkStep_p222 hstep)
+        · exact hrec.1 (by omega)
+      · rcases eq_or_lt_of_le ht1 with rfl | hlt
+        · exact ⟨a_lo, a_sh, a_hi, a_hsh, c_hi, c_sh, p_hi, p_sh, halo, hahi, hchi, hphi, hstep⟩
+        · exact hrec.2 t (by omega) ht2 ht111
 
-private lemma base_range_case (k m : ℕ) (hk : 0 < k) (hm1 : 111 ≤ m) (hm2 : m < 500)
-    (hle : k * k ≤ ∏ j ∈ Finset.range (2 * m + 2), nthP j)
-    (htau : 1000 ≤ (k * k).divisors.card) :
-    let A := ∏ i ∈ Finset.range m, nthP (2 * i)
-    let C := ∏ i ∈ Finset.range m, nthP (2 * i + 1)
-    16 * (Nat.log 2 A + 1) ^ 2 * C * ((k * k).divisors.card + 1) ^ 2 ≤ A * 16 ^ m := by
-  intro A C
-  have hcert := checkSteps_sound 500 le_rfl (by simpa using checkSteps_ok) m (by omega) hm2 hm1
-  dsimp only at hcert
-  set Q := nthP m
-  set Qlo := logLoInt Q
-  set Qhi := logHiInt Q
-  set sLo := ∑ j ∈ Finset.range m, logLoInt (nthP j)
-  set sHi1 := ∑ j ∈ Finset.range m, logHiInt (nthP j)
-  set sHi2p := ∑ j ∈ Finset.range (2 * m + 2), logHiInt (nthP j)
-  set sEvLo := ∑ i ∈ Finset.range m, logLoInt (nthP (2 * i))
-  set sEvHi := ∑ i ∈ Finset.range m, logHiInt (nthP (2 * i))
-  set sOdHi := ∑ i ∈ Finset.range m, logHiInt (nthP (2 * i + 1))
-  set deltaHi := sHi2p - (sHi1 + sLo)
-  set aDeltaHi := (10987 * deltaHi) / Qlo + 1
-  set logHiAj := logHiInt (Qhi * 10000)
-  set exPos := 2 * excessCount Q smallDataLit * logHiAj + excessTPos Q Qlo smallDataLit
-  set exNeg := excessNeg Q smallDataLit
-  set log2Aub := sEvHi / 6931
-  obtain ⟨hsub_le, hQlo_pos, hAj_lt, hL2_lt, hineq⟩ := hcert
-  have hA_pos : 0 < A := Finset.prod_pos fun i _ => (Nat.prime_nth_prime (2 * i)).pos
-  have hC_pos : 0 < C := Finset.prod_pos fun i _ => (Nat.prime_nth_prime (2 * i + 1)).pos
-  have hlogA_eq : Real.log (A : ℝ) = ∑ i ∈ Finset.range m, Real.log (nthP (2 * i) : ℝ) := by
-    dsimp only [A]
-    rw [Nat.cast_prod, Real.log_prod (fun i _ => by exact_mod_cast (Nat.prime_nth_prime _).ne_zero)]
-  have hlogC_eq : Real.log (C : ℝ) = ∑ i ∈ Finset.range m, Real.log (nthP (2 * i + 1) : ℝ) := by
-    dsimp only [C]
-    rw [Nat.cast_prod, Real.log_prod (fun i _ => by exact_mod_cast (Nat.prime_nth_prime _).ne_zero)]
-  have hEvLo : (sEvLo : ℝ) ≤ 10000 * Real.log (A : ℝ) := by
-    rw [hlogA_eq, Finset.mul_sum]
-    dsimp only [sEvLo]
-    rw [Nat.cast_sum]
-    exact Finset.sum_le_sum fun i hi => logLo_nthP_le (2 * i) (by have := Finset.mem_range.mp hi; omega)
-  have hEvHi : 10000 * Real.log (A : ℝ) ≤ (sEvHi : ℝ) := by
-    rw [hlogA_eq, Finset.mul_sum]
-    dsimp only [sEvHi]
-    rw [Nat.cast_sum]
-    exact Finset.sum_le_sum fun i hi => le_logHi_nthP (2 * i) (by have := Finset.mem_range.mp hi; omega)
-  have hOdHi : 10000 * Real.log (C : ℝ) ≤ (sOdHi : ℝ) := by
-    rw [hlogC_eq, Finset.mul_sum]
-    dsimp only [sOdHi]
-    rw [Nat.cast_sum]
-    exact Finset.sum_le_sum fun i hi => le_logHi_nthP (2 * i + 1) (by have := Finset.mem_range.mp hi; omega)
-  have hlog2A_le : Nat.log 2 A ≤ log2Aub := by
-    have hpow : (2 : ℝ) ^ Nat.log 2 A ≤ (A : ℝ) := by exact_mod_cast Nat.pow_log_le_self 2 hA_pos.ne'
-    have hlog := Real.log_le_log (pow_pos (by norm_num : (0 : ℝ) < 2) _) hpow
-    rw [Real.log_pow] at hlog
-    have h1 : (Nat.log 2 A : ℝ) * 6931 ≤ (sEvHi : ℝ) := by
-      have h2 : (Nat.log 2 A : ℝ) * 6931 ≤ 10000 * ((Nat.log 2 A : ℝ) * Real.log 2) := by
-        nlinarith only [log_two_lo, Nat.cast_nonneg (α := ℝ) (Nat.log 2 A)]
-      linarith only [hlog, h2, hEvHi]
-    have hnat : Nat.log 2 A * 6931 ≤ sEvHi := by exact_mod_cast h1
-    exact (Nat.le_div_iff_mul_le (by decide)).mpr hnat
-  have hlog_L2 : 10000 * (2 * Real.log ((Nat.log 2 A + 1 : ℕ) : ℝ)) ≤
-      2 * (logHiInt (log2Aub + 1) : ℝ) := by
-    have hmono : Real.log ((Nat.log 2 A + 1 : ℕ) : ℝ) ≤ Real.log ((log2Aub + 1 : ℕ) : ℝ) :=
-      Real.log_le_log (by exact_mod_cast Nat.succ_pos (Nat.log 2 A))
-        (by exact_mod_cast Nat.add_le_add_right hlog2A_le 1)
-    have hhi := le_logHiInt (n := log2Aub + 1) (Nat.succ_pos _) hL2_lt
-    linarith only [hmono, hhi]
-  have htau_bump : 10000 * (2 * Real.log (((k * k).divisors.card + 1 : ℕ) : ℝ)) ≤
-      10000 * (2 * Real.log (((k * k).divisors.card : ℕ) : ℝ)) + 21 := by
-    have htpos : (0 : ℝ) < ((k * k).divisors.card : ℝ) := by exact_mod_cast (by omega : 0 < (k * k).divisors.card)
-    have ht1pos : (0 : ℝ) < (((k * k).divisors.card + 1 : ℕ) : ℝ) := by exact_mod_cast Nat.succ_pos _
-    have hratio : (((k * k).divisors.card + 1 : ℕ) : ℝ) / ((k * k).divisors.card : ℝ) ≤ 1001 / 1000 := by
-      rw [div_le_div_iff₀ htpos (by norm_num)]
-      have : (1000 : ℝ) ≤ ((k * k).divisors.card : ℝ) := by exact_mod_cast htau
-      push_cast; linarith only [this]
-    have hlog_r : Real.log ((((k * k).divisors.card + 1 : ℕ) : ℝ) / ((k * k).divisors.card : ℝ)) ≤ 1 / 1000 := by
-      calc Real.log ((((k * k).divisors.card + 1 : ℕ) : ℝ) / ((k * k).divisors.card : ℝ))
-        _ ≤ Real.log (1001 / 1000) := Real.log_le_log (div_pos ht1pos htpos) hratio
-        _ ≤ 1001 / 1000 - 1 := Real.log_le_sub_one_of_pos (by norm_num)
-        _ = 1 / 1000 := by norm_num
-    rw [Real.log_div ht1pos.ne' htpos.ne'] at hlog_r
-    linarith only [hlog_r]
-  have hmaster := OMA.R_oeis_a141406_R2_H3_R1.log_tau_sq_master k m hk (by omega) hle
-  dsimp only at hmaster
-  set α : ℝ := Real.log 3 / Real.log (Q : ℝ)
-  have hlogQ_pos : 0 < Real.log (Q : ℝ) := Real.log_pos (by exact_mod_cast (Nat.prime_nth_prime m).one_lt)
-  have hα_pos : 0 < α := div_pos (by linarith only [log_three_lo]) hlogQ_pos
-  have hQlo_le : (Qlo : ℝ) ≤ 10000 * Real.log (Q : ℝ) := logLo_nthP_le m (by omega)
-  have hQlo_rpos : (0 : ℝ) < (Qlo : ℝ) := by exact_mod_cast hQlo_pos
-  have hDelta : 10000 * ((∑ j ∈ Finset.Ico m (2 * m + 2), Real.log (nthP j : ℝ)) -
-      (∑ j ∈ Finset.range m, Real.log (nthP j : ℝ))) ≤ (deltaHi : ℝ) := by
-    have hsplit : ∑ j ∈ Finset.range (2 * m + 2), logHiInt (nthP j) =
-        (∑ j ∈ Finset.range m, logHiInt (nthP j)) +
-        (∑ j ∈ Finset.Ico m (2 * m + 2), logHiInt (nthP j)) :=
-      (Finset.sum_range_add_sum_Ico _ (by omega : m ≤ 2 * m + 2)).symm
-    have hhi_ico : 10000 * (∑ j ∈ Finset.Ico m (2 * m + 2), Real.log (nthP j : ℝ)) ≤
-        ((∑ j ∈ Finset.Ico m (2 * m + 2), logHiInt (nthP j) : ℕ) : ℝ) := by
-      rw [Finset.mul_sum, Nat.cast_sum]
-      exact Finset.sum_le_sum fun j hj => le_logHi_nthP j (by have := (Finset.mem_Ico.mp hj).2; omega)
-    have hlo_rng : (sLo : ℝ) ≤ 10000 * (∑ j ∈ Finset.range m, Real.log (nthP j : ℝ)) := by
-      rw [Finset.mul_sum]
-      dsimp only [sLo]
-      rw [Nat.cast_sum]
-      exact Finset.sum_le_sum fun j hj => logLo_nthP_le j (by have := Finset.mem_range.mp hj; omega)
-    have hsub_cast : (deltaHi : ℝ) = (sHi2p : ℝ) - ((sHi1 : ℝ) + (sLo : ℝ)) := by
-      dsimp only [deltaHi]
-      rw [Nat.cast_sub hsub_le, Nat.cast_add]
-    have hsplit_r : (sHi2p : ℝ) = (sHi1 : ℝ) + ((∑ j ∈ Finset.Ico m (2 * m + 2), logHiInt (nthP j) : ℕ) : ℝ) := by
-      dsimp only [sHi2p, sHi1]
-      exact_mod_cast hsplit
-    linarith only [hhi_ico, hlo_rng, hsub_cast, hsplit_r]
-  have hαDelta : 10000 * (α * ((∑ j ∈ Finset.Ico m (2 * m + 2), Real.log (nthP j : ℝ)) -
-      (∑ j ∈ Finset.range m, Real.log (nthP j : ℝ)))) ≤ (aDeltaHi : ℝ) := by
-    have h1 : 10000 * (α * ((∑ j ∈ Finset.Ico m (2 * m + 2), Real.log (nthP j : ℝ)) -
-        (∑ j ∈ Finset.range m, Real.log (nthP j : ℝ)))) ≤ α * (deltaHi : ℝ) := by
-      have := mul_le_mul_of_nonneg_left hDelta hα_pos.le
-      linarith only [this]
-    have h2 : α * (deltaHi : ℝ) ≤ ((10987 * deltaHi : ℕ) : ℝ) / (Qlo : ℝ) := by
-      dsimp only [α]
-      rw [div_mul_eq_mul_div, div_le_div_iff₀ hlogQ_pos hQlo_rpos]
-      push_cast
-      have h3 : 10000 * Real.log 3 ≤ 10987 := by linarith only [log_three_hi]
-      have hmulQ : Real.log 3 * (Qlo : ℝ) ≤ 10987 * Real.log (Q : ℝ) := by
-        nlinarith only [hQlo_le, h3, hQlo_rpos, hlogQ_pos]
-      have hd_nn : (0 : ℝ) ≤ (deltaHi : ℝ) := Nat.cast_nonneg _
-      nlinarith only [hmulQ, hd_nn]
-    have hceil_nat : 10987 * deltaHi ≤ Qlo * ((10987 * deltaHi) / Qlo + 1) := by
-      have := Nat.lt_div_mul_add hQlo_pos (a := 10987 * deltaHi)
-      linarith
-    have h3 : ((10987 * deltaHi : ℕ) : ℝ) / (Qlo : ℝ) ≤ (aDeltaHi : ℝ) := by
-      dsimp only [aDeltaHi]
-      rw [div_le_iff₀ hQlo_rpos]
-      have : ((10987 * deltaHi : ℕ) : ℝ) ≤ (Qlo : ℝ) * (((10987 * deltaHi) / Qlo + 1 : ℕ) : ℝ) := by
-        exact_mod_cast hceil_nat
-      linarith only [this]
-    linarith only [h1, h2, h3]
-  have hex_bound := excessBounds_sound m hm1 hm2 hQlo_pos hAj_lt
-  dsimp only at hex_bound
-  have hlog16_hi : 10000 * Real.log (16 : ℝ) ≤ 27728 := by
-    rw [show (16 : ℝ) = 2 ^ 4 by norm_num, Real.log_pow]
-    push_cast
-    linarith only [log_two_hi]
-  have hlog16_lo : (m : ℝ) * 27724 ≤ 10000 * ((m : ℝ) * Real.log (16 : ℝ)) := by
-    rw [show (16 : ℝ) = 2 ^ 4 by norm_num, Real.log_pow]
-    push_cast
-    nlinarith only [log_two_lo, Nat.cast_nonneg (α := ℝ) m]
-  have h2m3 : 10000 * (2 * (m : ℝ) * Real.log 3) ≤ 2 * (m : ℝ) * 10987 := by
-    nlinarith only [log_three_hi, Nat.cast_nonneg (α := ℝ) m]
-  have hineq_r : (27728 : ℝ) + 2 * (logHiInt (log2Aub + 1) : ℝ) + (sOdHi : ℝ) + 21 +
-      2 * (m : ℝ) * 10987 + (aDeltaHi : ℝ) + (exPos : ℝ) ≤
-      (m : ℝ) * 27724 + (sEvLo : ℝ) + (exNeg : ℝ) := by
-    have hcast : ((27728 + 2 * logHiInt (log2Aub + 1) + sOdHi + 21 + 2 * m * 10987 + aDeltaHi + exPos : ℕ) : ℝ) ≤
-        ((m * 27724 + sEvLo + exNeg : ℕ) : ℝ) := by exact_mod_cast hineq
-    push_cast at hcast
-    linarith only [hcast]
-  have hlog_lhs_le_rhs :
-      Real.log (((16 * (Nat.log 2 A + 1) ^ 2 * C * ((k * k).divisors.card + 1) ^ 2 : ℕ) : ℝ)) ≤
-      Real.log (((A * 16 ^ m : ℕ) : ℝ)) := by
-    have hA_rpos : (0 : ℝ) < (A : ℝ) := by exact_mod_cast hA_pos
-    have hC_rpos : (0 : ℝ) < (C : ℝ) := by exact_mod_cast hC_pos
-    have hL_rpos : (0 : ℝ) < ((Nat.log 2 A : ℝ) + 1) := by
-      have : (0 : ℝ) ≤ (Nat.log 2 A : ℝ) := Nat.cast_nonneg _
-      linarith only [this]
-    have hT_rpos : (0 : ℝ) < (((k * k).divisors.card : ℝ) + 1) := by
-      have : (0 : ℝ) ≤ ((k * k).divisors.card : ℝ) := Nat.cast_nonneg _
-      linarith only [this]
-    have h16m_ne : ((16 : ℝ) ^ m) ≠ 0 := pow_ne_zero m (by norm_num)
-    push_cast
-    rw [Real.log_mul (mul_ne_zero (mul_ne_zero (by norm_num) (pow_ne_zero 2 hL_rpos.ne')) hC_rpos.ne')
-        (pow_ne_zero 2 hT_rpos.ne'),
-      Real.log_mul (mul_ne_zero (by norm_num) (pow_ne_zero 2 hL_rpos.ne')) hC_rpos.ne',
-      Real.log_mul (by norm_num) (pow_ne_zero 2 hL_rpos.ne'),
-      Real.log_mul hA_rpos.ne' h16m_ne,
-      Real.log_pow, Real.log_pow, Real.log_pow]
-    simp only [Nat.cast_ofNat]
-    have htotal : 10000 * (Real.log 16 + 2 * Real.log ((Nat.log 2 A : ℝ) + 1) +
-        Real.log (C : ℝ) + 2 * Real.log (((k * k).divisors.card : ℝ) + 1)) ≤
-        10000 * (Real.log (A : ℝ) + (m : ℝ) * Real.log 16) := by
-      push_cast at hlog_L2 htau_bump
-      linarith only [hlog16_hi, hlog_L2, hOdHi, htau_bump, hmaster, h2m3, hαDelta, hex_bound,
-        hEvLo, hlog16_lo, hineq_r]
-    linarith only [htotal]
-  have hreal : ((16 * (Nat.log 2 A + 1) ^ 2 * C * ((k * k).divisors.card + 1) ^ 2 : ℕ) : ℝ) ≤
-      ((A * 16 ^ m : ℕ) : ℝ) := by
-    have hpos1 : (0 : ℝ) < ((16 * (Nat.log 2 A + 1) ^ 2 * C * ((k * k).divisors.card + 1) ^ 2 : ℕ) : ℝ) := by
-      exact_mod_cast Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (by decide)
-        (Nat.pow_pos (Nat.succ_pos _))) hC_pos) (Nat.pow_pos (Nat.succ_pos _))
-    have hpos2 : (0 : ℝ) < ((A * 16 ^ m : ℕ) : ℝ) := by
-      exact_mod_cast Nat.mul_pos hA_pos (Nat.pow_pos (by decide))
-    exact (Real.log_le_log_iff hpos1 hpos2).mp hlog_lhs_le_rhs
-  exact_mod_cast hreal
+private lemma P_seq_2 : P_seq 2 = 6 := by
+  simp only [P_seq, Finset.prod_range_succ, Finset.range_zero, Finset.prod_empty, one_mul]
+  rw [Nat.nth_prime_zero_eq_two, Nat.nth_prime_one_eq_three]
+  norm_num
 
-theorem OMA.solution : OMA.R_oeis_a141406_R2_H3_R1.H2 :=
-  ⟨primorial_222_lt, base_range_case⟩
+end OeisA141406H2
+
+theorem OMA.solution : OMA.R_oeis_a141406_R2_H3_R1.H2 := by
+  have hall := OeisA141406H2.checkLoop_sound 500 0 OeisA141406H2.primes1000
+    1 0 1 0 1 0 6 0
+    (by simp) (by omega) (by omega)
+    (by simp [OeisA141406H2.A_seq])
+    (by simp [OeisA141406H2.A_seq])
+    (by simp [OeisA141406H2.C_seq])
+    (by simp [OeisA141406H2.P_seq_2])
+    OeisA141406H2.checkLoop_true
+  refine ⟨hall.1 (by omega), ?_⟩
+  intro k m hk hm111 hm500 hkk htau
+  obtain ⟨a_lo, a_sh, a_hi, a_hsh, c_hi, c_sh, p_hi, p_sh, halo, hahi, hchi, hphi, hstep⟩ :=
+    hall.2 m (by omega) hm500 hm111
+  obtain ⟨hahi20, hmain⟩ := OeisA141406H2.checkStep_m hm111 hstep
+  set A := ∏ i ∈ Finset.range m, Nat.nth Nat.Prime (2 * i)
+  set C := ∏ i ∈ Finset.range m, Nat.nth Nat.Prime (2 * i + 1)
+  set τ := (k * k).divisors.card
+  change a_lo * 2 ^ a_sh ≤ A at halo
+  change A ≤ a_hi * 2 ^ a_hsh at hahi
+  change C ≤ c_hi * 2 ^ c_sh at hchi
+  have hlogA : Nat.log 2 A ≤ 20 + a_hsh := by
+    by_cases hA0 : A = 0
+    · simp [hA0]
+    · have hA_le : A ≤ 2 ^ (20 + a_hsh) := by
+        calc A ≤ a_hi * 2 ^ a_hsh := hahi
+          _ ≤ 2 ^ 20 * 2 ^ a_hsh := Nat.mul_le_mul_right _ hahi20
+          _ = 2 ^ (20 + a_hsh) := (pow_add 2 20 a_hsh).symm
+      exact (Nat.pow_le_pow_iff_right (by decide : 1 < 2)).mp
+        (le_trans (Nat.pow_log_le_self 2 hA0) hA_le)
+  have htau_plus : 1000 * (τ + 1) ≤ 1001 * τ := by omega
+  have htau12 : τ ^ 12 ≤ OeisA141406H2.M12_const * (p_hi * 2 ^ p_sh) := by
+    calc τ ^ 12 ≤ OeisA141406H2.M12_const * (k * k) := OeisA141406H2.tau_sq_bound k hk
+      _ ≤ OeisA141406H2.M12_const * OeisA141406H2.P_seq (2 * m + 2) := Nat.mul_le_mul_left _ hkk
+      _ ≤ OeisA141406H2.M12_const * (p_hi * 2 ^ p_sh) := Nat.mul_le_mul_left _ hphi
+  have hpow6 : (16 * (Nat.log 2 A + 1) ^ 2 * C * (τ + 1) ^ 2 * 1000 ^ 2) ^ 6 ≤
+      (A * 16 ^ m * 1000 ^ 2) ^ 6 := by
+    have hstep1 : 16 * (Nat.log 2 A + 1) ^ 2 * C * (τ + 1) ^ 2 * 1000 ^ 2 ≤
+        16 * (20 + a_hsh + 1) ^ 2 * (c_hi * 2 ^ c_sh) * (1001 * τ) ^ 2 := by
+      have h1 : (τ + 1) ^ 2 * 1000 ^ 2 ≤ (1001 * τ) ^ 2 := by
+        rw [← mul_pow, mul_comm (τ + 1) 1000]
+        exact Nat.pow_le_pow_left htau_plus 2
+      have h2 : (Nat.log 2 A + 1) ^ 2 ≤ (20 + a_hsh + 1) ^ 2 :=
+        Nat.pow_le_pow_left (Nat.add_le_add_right hlogA 1) 2
+      calc 16 * (Nat.log 2 A + 1) ^ 2 * C * (τ + 1) ^ 2 * 1000 ^ 2
+        _ = (16 * (Nat.log 2 A + 1) ^ 2 * C) * ((τ + 1) ^ 2 * 1000 ^ 2) := by ring
+        _ ≤ (16 * (20 + a_hsh + 1) ^ 2 * (c_hi * 2 ^ c_sh)) * (1001 * τ) ^ 2 :=
+          Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul_left 16 h2) hchi) h1
+        _ = 16 * (20 + a_hsh + 1) ^ 2 * (c_hi * 2 ^ c_sh) * (1001 * τ) ^ 2 := by ring
+    set E470 : ℕ := 2 ^ 470
+    have hM12_eq : OeisA141406H2.M12_const = 13733708 * E470 := rfl
+    have hpow_comb : 2 ^ (6 * c_sh) * E470 * 2 ^ p_sh = 2 ^ (6 * c_sh + 470 + p_sh) := by
+      simp only [E470, ← pow_add]
+    calc (16 * (Nat.log 2 A + 1) ^ 2 * C * (τ + 1) ^ 2 * 1000 ^ 2) ^ 6
+      _ ≤ (16 * (20 + a_hsh + 1) ^ 2 * (c_hi * 2 ^ c_sh) * (1001 * τ) ^ 2) ^ 6 :=
+        Nat.pow_le_pow_left hstep1 6
+      _ = (16 * (20 + a_hsh + 1) ^ 2 * c_hi * 1001 ^ 2) ^ 6 * 2 ^ (6 * c_sh) * τ ^ 12 := by
+        rw [show 6 * c_sh = c_sh * 6 by ring, pow_mul]; ring
+      _ ≤ (16 * (20 + a_hsh + 1) ^ 2 * c_hi * 1001 ^ 2) ^ 6 * 2 ^ (6 * c_sh) *
+          (OeisA141406H2.M12_const * (p_hi * 2 ^ p_sh)) := Nat.mul_le_mul_left _ htau12
+      _ = (16 * (20 + a_hsh + 1) ^ 2 * c_hi * 1001 ^ 2) ^ 6 * 13733708 * p_hi *
+          (2 ^ (6 * c_sh) * E470 * 2 ^ p_sh) := by rw [hM12_eq]; ring
+      _ = (16 * (20 + a_hsh + 1) ^ 2 * c_hi * 1001 ^ 2) ^ 6 * 13733708 * p_hi *
+          2 ^ (6 * c_sh + 470 + p_sh) := by rw [hpow_comb]
+      _ ≤ (a_lo * 1000 ^ 2) ^ 6 * 2 ^ (6 * (a_sh + 4 * m)) := hmain
+      _ = (a_lo * 2 ^ a_sh * 16 ^ m * 1000 ^ 2) ^ 6 := by
+        have h16 : (16 : ℕ) ^ m = 2 ^ (4 * m) := by
+          rw [show (16 : ℕ) = 2 ^ 4 by decide, ← pow_mul]
+        rw [h16, show 6 * (a_sh + 4 * m) = (a_sh + 4 * m) * 6 by ring, pow_mul, pow_add]
+        ring
+      _ ≤ (A * 16 ^ m * 1000 ^ 2) ^ 6 := by
+        refine Nat.pow_le_pow_left ?_ 6
+        exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ halo)
+  have hmul : 16 * (Nat.log 2 A + 1) ^ 2 * C * (τ + 1) ^ 2 * 1000 ^ 2 ≤ A * 16 ^ m * 1000 ^ 2 :=
+    (Nat.pow_le_pow_iff_left (by decide : 6 ≠ 0)).mp hpow6
+  exact Nat.le_of_mul_le_mul_right hmul (by decide : 0 < 1000 ^ 2)
